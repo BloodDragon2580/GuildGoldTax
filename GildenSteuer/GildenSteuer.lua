@@ -1,4 +1,4 @@
-local VERSION = "17.0"
+local VERSION = "17.3"
 local DEVELOPMENT = false
 local SLASH_COMMAND = "guildgoldtax"
 local MESSAGE_PREFIX = "GuildGoldTax"
@@ -430,9 +430,22 @@ end
 
 function GildenSteuer:MigrateDatabase()
 	local oldGuildId = format("%s-%s", self.guildName, self.guildRealm):lower()
-	if self.db.char[oldGuildId] then
-		self.db.char[self.guildId] = self.db.char[oldGuildId]
-		self.db.char[oldGuildId] = nil
+	if oldGuildId ~= self.guildId and self.db.char[oldGuildId] then
+		local old = self.db.char[oldGuildId]
+		local current = self.db.char[self.guildId]
+		if not current then self.db.char[self.guildId] = old
+		elseif type(old) == "table" and type(current) == "table" then
+			for k, v in pairs(old) do
+				if current[k] == nil then current[k] = v end
+			end
+		end
+		-- If both maps existed, archive the old map once instead of merging it again on every login.
+		if not current then
+			self.db.char[oldGuildId] = nil
+		elseif type(old) == "table" and type(current) == "table" then
+			current.gt171LegacyBackup = current.gt171LegacyBackup or old
+			self.db.char[oldGuildId] = nil
+		end
 	end
 
 	if not self.db.char[self.guildId] then
@@ -442,7 +455,7 @@ function GildenSteuer:MigrateDatabase()
 	end
 
 	if self.db.char[self.guildId].amount ~= nil then
-		self.db.char[self.guildId].tax = self.db.char[self.guildId].amount
+		if self.db.char[self.guildId].tax == nil then self.db.char[self.guildId].tax = self.db.char[self.guildId].amount end
 		self.db.char[self.guildId].amount = nil
 	end
 
@@ -453,17 +466,27 @@ function GildenSteuer:MigrateDatabase()
 		self.db.realm[self.guildId] = {}
 	end
 
-	if self.db.char[self.guildId].status ~= nil then
-		for i, v in ipairs(self.db.char[self.guildId].status) do
-			self.db.realm[self.guildId].status[k] = v
+	-- Legacy maps are keyed by character name, not necessarily by numeric index.
+	-- Never overwrite newer data already present in the destination.
+	local legacy = self.db.char[self.guildId]
+	local target = self.db.realm[self.guildId]
+	for _, field in ipairs({"status", "history"}) do
+		local source = legacy[field]
+		if type(source) == "table" then
+			if target[field] == nil then target[field] = {} end
+			if type(target[field]) == "table" then
+				for k, v in pairs(source) do
+					if target[field][k] == nil then
+						target[field][k] = v
+					elseif type(v) == "table" and type(target[field][k]) == "table" then
+						for subkey, value in pairs(v) do
+							if target[field][k][subkey] == nil then target[field][k][subkey] = value end
+						end
+					end
+				end
+				legacy[field] = nil
+			end
 		end
-		self.db.char[self.guildId].status = nil
-	end
-	if self.db.char[self.guildId].history ~= nil then
-		for i, v in ipairs(self.db.char[self.guildId].history) do
-			self.db.realm[self.guildId].history[k] = v
-		end
-		self.db.char[self.guildId].history = nil
 	end
 
 	if self.db.profile.direct == nil then
@@ -739,9 +762,9 @@ function GildenSteuer:OnSlashCommand(input, val)
 	end
 
 	if self.commands[operation] then
-		self[self.commands[operation]](self)
+		self[self.commands[operation]](self, unpack(args, 2))
 	else
-		self:Print("GuildGoldTax: /ggtax [sync|diagnose|debug|status]")
+		self:Print("GuildGoldTax: /ggtax [sync|diagnose|debug|status|mail|mailinbox|mailcollect|mailcancel]")
 	end
 end
 

@@ -20,7 +20,7 @@ local function GS_Commit(msg, doSave)
 
     -- Chat-Bestätigung
     if GildenSteuer and GildenSteuer.Print then
-        GildenSteuer:Print("|cff00ff00" .. (msg or GT_CHAT_SETTING_APPLIED or "Setting applied.") .. "|r")
+        GildenSteuer:Print("|cff00ff00" .. (msg or GT_CHAT_SETTING_APPLIED) .. "|r")
     end
 end
 
@@ -47,7 +47,7 @@ GildenSteuerSettings.AceConfig = {
             set = function(info, val)
                 GildenSteuer.db.char.rate = val
                 -- Anzeige sofort aktualisieren (z. B. „zu zahlen“-Status)
-                GS_Commit((GT_CHAT_SETTING_RATE_CHANGED and GT_CHAT_SETTING_RATE_CHANGED:format(val*100)) or ("Rate set to " .. tostring(val*100) .. "%"), true)
+                GS_Commit(string.format("%s: %s%%", GT_CONFIG_TAXES_RANGE, tostring(val*100)), true)
             end;
             get = function(info) return GildenSteuer.db.char.rate end;
         };
@@ -60,7 +60,7 @@ GildenSteuerSettings.AceConfig = {
             order = 102;
             set = function(info, val)
                 GildenSteuer.db.profile.autopay = val
-                GS_Commit("Autopay: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_TAXES_AUTOPAY .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info) return GildenSteuer.db.profile.autopay end;
         };
@@ -73,7 +73,7 @@ GildenSteuerSettings.AceConfig = {
             order = 103;
             set = function(info, val)
                 GildenSteuer.db.profile.direct = val
-                GS_Commit("Direct payment: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_TAXES_DIRECT .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info) return GildenSteuer.db.profile.direct end;
         };
@@ -86,7 +86,7 @@ GildenSteuerSettings.AceConfig = {
             order = 104;
             set = function(info, val)
                 GildenSteuer.db.profile.ignoreMailIncome = val
-                GS_Commit("Ignore Mail Income: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_TAXES_IGNORE_MAIL .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info) return GildenSteuer.db.profile.ignoreMailIncome end;
         };
@@ -100,7 +100,7 @@ GildenSteuerSettings.AceConfig = {
             set = function(info, val)
                 GildenSteuer.db.profile.ignoreTradeIncome = val
                 -- Hinweis: Die Logik in PLAYER_MONEY priorisiert Trade bereits
-                GS_Commit("Ignore Trade Income: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_TAXES_IGNORE_TRADE .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info) return GildenSteuer.db.profile.ignoreTradeIncome end;
         };
@@ -120,7 +120,7 @@ GildenSteuerSettings.AceConfig = {
                 end
                 -- Falls der Button noch nie registriert war (sehr selten), bleibt er nach Show evtl. unsichtbar.
                 -- In dem Fall hilft ein Reload – aber wir versuchen, ohne auszukommen:
-                GS_Commit("Minimap Icon: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_MINIMAP_SHOW .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info)
                 local db = GildenSteuer.db.profile.minimap
@@ -141,7 +141,7 @@ GildenSteuerSettings.AceConfig = {
             order = 201;
             set = function(info, val)
                 GildenSteuer.db.profile.logging = val
-                GS_Commit("Logging: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_LOGGING_LOG .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info) return GildenSteuer.db.profile.logging end;
         };
@@ -154,7 +154,7 @@ GildenSteuerSettings.AceConfig = {
             order = 202;
             set = function(info, val)
                 GildenSteuer.db.profile.verbose = val
-                GS_Commit("Verbose: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_VERBOSE_LOG .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info) return GildenSteuer.db.profile.verbose end;
         };
@@ -238,7 +238,7 @@ GildenSteuerSettings.AceConfig = {
             order = 203;
             set = function(info, val)
                 GildenSteuer.db.profile.debug = val
-                GS_Commit("Debug: " .. (val and "ON" or "OFF"), true)
+                GS_Commit(GT_CONFIG_DEBUG_LOG .. ": " .. (val and GT_CHAT_SETTING_ON or GT_CHAT_SETTING_OFF), true)
             end;
             get = function(info) return GildenSteuer.db.profile.debug end;
         };

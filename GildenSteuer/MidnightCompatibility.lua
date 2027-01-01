@@ -1,8 +1,8 @@
--- GuildGoldTax 16.10 - Midnight compatibility layer.
+-- GuildGoldTax 17.3 - Midnight compatibility layer.
 -- Loaded after the original core, settings and GUI. No SavedVariables reset.
 local A = GildenSteuer
-if not A or A._midnight1610 then return end
-A._midnight1610 = true
+if not A or A._midnight171 then return end
+A._midnight171 = true
 local PREFIX = "GuildGoldTax"
 local INTERACTION = Enum and Enum.PlayerInteractionType or {}
 local GUILD = INTERACTION.GuildBanker or 10
@@ -10,8 +10,6 @@ local BANK = INTERACTION.Banker or 8
 local CHARACTER = INTERACTION.CharacterBanker or 67
 local ACCOUNT = INTERACTION.AccountBanker or 68
 local BT = Enum and Enum.BankType or {}
-local DE = GetLocale() == "deDE"
-local function tr(en, de) return DE and de or en end
 local function public(v) return not (issecretvalue and issecretvalue(v)) end
 local function num(v) return public(v) and type(v) == "number" and v == v and v or nil end
 local function str(v) return public(v) and type(v) == "string" and v or nil end
@@ -29,7 +27,7 @@ local function available() return A.db and A.isReady and A.guildId and A.playerN
 local function say(s) A:Print(s) end
 local D = {mailActiveEvents=0, incomeEvents=0, opens=0, calls=0, moneyEvents=0, confirmed=0, unconfirmed=0,
     sent=0, received=0, applied=0, refused=0, lastSend="-", lastBank="-", lastDelta="-", lastPayment="-"}
-local function log(s) if A.db then A:Debug("16.10: " .. s) end end
+local function log(s) if A.db then A:Debug("17.3: " .. s) end end
 local function refresh()
     if A.GUI then
         A.GUI.updated = nil
@@ -46,22 +44,31 @@ end
 -- Resolve incoming full names through the same Ambiguate context as the GUI.
 local function norm(s) return (s:gsub("%s", ""):lower()) end
 local function short(s) return s:match("^[^-]+") or s end
-local function guildKey(s)
-    s = str(s)
-    if not s or s == "" then return nil end
-    local target = norm(s)
-    local found, count = nil, 0
-    for i=1, (num(A.numberMembers) or 0) do
-        local name = str(GetGuildRosterInfo(i))
-        if name then
-            if norm(name) == target then return str(Ambiguate(name,"guild")) or name end
-            if not s:find("-",1,true) and norm(short(name)) == target then
-                found = str(Ambiguate(name,"guild")) or name; count = count + 1
-            end
+local function rosterComplete()
+    local count=num(A.numberMembers)
+    if not count or count<1 then return false end
+    for i=1,count do
+        if not str(GetGuildRosterInfo(i)) then return false end
+    end
+    return true
+end
+local function fullIdentity(s)
+    s=str(s)
+    if not s or s=="" or not rosterComplete() then return nil end
+    local target=norm(s)
+    local fullInput=s:find("-",1,true)
+    local found,count=nil,0
+    for i=1,A.numberMembers do
+        local name=str(GetGuildRosterInfo(i))
+        if name and ((fullInput and norm(name)==target) or (not fullInput and norm(short(name))==target)) then
+            found=name; count=count+1
         end
     end
-    if count == 1 then return found end
-    return nil
+    if count==1 then return found end
+end
+local function guildKey(s)
+    local full=fullIdentity(s)
+    if full then return str(Ambiguate(full,"guild")) or full end
 end
 -- The existing GUI expects every roster row to be present. During loading
 -- Blizzard can return nil for an index; defer rather than indexing nil.
@@ -77,6 +84,7 @@ if A.GUI and A.GUI.RefreshTable then
 end
 -- Send full roster identities on the wire, even if the local UI uses short names.
 local function wireName(key)
+    if not rosterComplete() then return nil end
     local found
     for i=1,(num(A.numberMembers) or 0) do
         local full=str(GetGuildRosterInfo(i))
@@ -87,14 +95,18 @@ local function wireName(key)
     end
     return found
 end
+local function ownFull()
+    local name,realm=UnitFullName("player")
+    name,realm=str(name),str(realm)
+    if not name then return nil end
+    if not realm or realm=="" then realm=GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName() end
+    if not str(realm) or realm=="" then return nil end
+    return fullIdentity(name.."-"..realm)
+end
 local function ownKey()
-    local name, realm = UnitFullName("player")
-    name, realm = str(name), str(realm)
-    if not name then return A.playerName end
-    if not realm or realm == "" then realm = GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName() end
-    if not str(realm) or realm=="" then return A.playerName or name end
-    local full = name .. "-" .. realm
-    return guildKey(full) or A.playerName or name
+    local full=ownFull()
+    local key=full and guildKey(full)
+    if key and wireName(key)==full then return key end
 end
 local function alignOwn()
     local key = ownKey()
@@ -111,7 +123,8 @@ local function push(data, first)
     for i=#q,1,-1 do
         local v=q[i]
         if (data[1]=="S" and v[1]=="S" and data[2]==v[2]) or
-           (data[1]=="T" and v[1]=="T" and data[4]==v[4]) then table.remove(q,i) end
+           (data[1]=="T" and v[1]=="T" and data[4]==v[4]) or
+           ((data[1]=="M" or data[1]=="R") and v[1]==data[1] and v[2]==data[2] and v[3]==data[3]) then table.remove(q,i) end
     end
     if first then table.insert(q,1,data) else table.insert(q,data) end
 end
@@ -120,7 +133,8 @@ function A:NotifyStatus(playerName)
     local before = self.playerName
     local key = alignOwn()
     if not playerName or playerName == before or playerName == key then playerName = key end
-    if not playerName then return end
+    -- Only the currently logged-in character may publish its own statistics.
+    if not key or playerName~=key then return end
     local s = self:GetStatus(playerName)
     if not s or not s.version or not num(s.timestamp) or not num(s.rate) or not num(s.tax) then return end
     if playerName == key then
@@ -180,33 +194,40 @@ function A:SendData(data)
     return false
 end
 local function requestAll() push({"S"},false) end
--- Only relay characters actually observed on this installation, not arbitrary
--- remote caches. Old alts are enrolled when they next log in; no data reset.
-local function publishAlts()
-    local g=A:GetGuildDB()
-    for key in pairs(g.localCharacters or {}) do
-        if key~=A.playerName and guildKey(key)==key then
-            local st=A:GetPlayerStatusDB(key)
-            if st and st.timestamp and st.version then A:NotifyStatus(key) end
-        end
-    end
-end
+-- Offline alt relay is intentionally disabled: the receiver cannot authenticate
+-- ownership of other characters. Existing cached statistics remain available.
 local nextSend,nextOwn,nextRequest,nextMissing=0,0,0,0
+local initialStep,initialAt=1,0
+local lastRosterRequest=-30
 local queueGuild
 local function scopeQueue()
     if queueGuild~=A.guildId then
         queueGuild=A.guildId; A.outgoingQueue={}; A._gtRequests={}; A._gtLastReply=nil
         nextSend,nextOwn,nextRequest,nextMissing=0,0,0,0
+        initialStep,initialAt=1,0
     end
 end
 local function pump()
-    if not available() then return end
-    scopeQueue()
     local now=clock()
+    if IsInGuild() and A.db and (not A.guildId or not rosterComplete() or not A.isReady) and now-lastRosterRequest>=10 then
+        lastRosterRequest=now
+        if not A.guildId then pcall(A.UpdateGuildInfo,A) end
+        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+        if A.guildId and rosterComplete() then pcall(A.Ready,A) end
+    end
+    if A.db and not A.playerName then pcall(A.UpdatePlayerName,A) end
+    if not available() or not ownKey() then return end
+    scopeQueue()
     if now>=nextOwn then A:NotifyStatus(); nextOwn=now+120 end
     if now>=nextRequest then requestAll(); nextRequest=now+300 end
-    if now>=nextMissing then publishAlts(); nextMissing=now+120 end
+    if A.MailPump and now>=nextMissing then A:MailPump(); nextMissing=now+30 end
     if restricted() then D.lastBlock=restrictionReason(); return end
+    -- Repeat the first discovery after roster/API startup, without requiring relog.
+    if initialStep<=3 and now>=initialAt then
+        A:NotifyStatus(); requestAll()
+        local delays={8,20,45}
+        initialAt=now+delays[initialStep]; initialStep=initialStep+1
+    end
     D.lastBlock="none"
     if now<nextSend then return end
     local data=A.outgoingQueue[1]
@@ -227,60 +248,69 @@ function A.QueueIteration()
     pump()
 end
 function A:OnSyncCommand()
-    if not available() then self:PrintNotReady(); say("GuildGoldTax 16.10: /ggtax diagnose"); return end
-    scopeQueue(); self:NotifyStatus(); requestAll(); publishAlts(); nextOwn=clock()+120; nextMissing=clock()+120; nextRequest=clock()+300; pump()
+    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.3: /ggtax diagnose"); return end
+    scopeQueue(); self:NotifyStatus(); requestAll(); if self.MailPump then self:MailPump() end; nextOwn=clock()+120; nextMissing=clock()+30; nextRequest=clock()+300; pump()
     if restricted() then
-        say(tr("Sync queued; waiting for chat/combat restrictions to end.","Synchronisierung wartet auf das Ende der Chat-/Kampfsperre."))
+        say(GT_SYNC_BLOCKED)
     else
-        say(tr("Guild synchronization queued. API result: ","Gildensynchronisierung eingereiht. API-Ergebnis: ")..D.lastSend)
+        say(GT_SYNC_QUEUED..D.lastSend)
     end
 end
 
--- The old receiver required a cached timestamp even to answer for itself.
--- Answer own requests directly; accept valid legacy cached relays as well.
+-- Accept statistics exclusively from the character identified by Blizzard's
+-- CHAT_MSG_ADDON sender. Never authorize a relay based on a claimed alt name.
 function A:OnCommReceived(prefix,message,channel,sender)
     if not public(prefix) or not public(channel) or prefix~=PREFIX or channel~="GUILD" then return end
     message,sender=str(message),str(sender)
-    if not message or not sender or not available() then return end
+    if not message or #message>255 or not sender or not available() then return end
     D.received=D.received+1
-    local from=guildKey(sender)
+    local fromFull=fullIdentity(sender)
+    local from=fromFull and guildKey(fromFull)
     local own=alignOwn()
-    if not from or from==own then return end
+    if not own or not from or wireName(from)~=fromFull or from==own then return end
     local data={}
-    for v in message:gmatch("[^\t]+") do data[#data+1]=v end
+    for v in (message.."\t"):gmatch("(.-)\t") do
+        if v=="" then return end
+        data[#data+1]=v
+        if #data>13 then return end
+    end
+    if data[1]=="M" or data[1]=="R" then
+        if self.MailReceive then self:MailReceive(data,fromFull) end
+        return
+    end
     if data[1]=="S" then
         if #data>3 then return end
-        local key=own
-        if data[2] then key=guildKey(data[2]) end
-        if not key then return end
-        local ts=tonumber(data[3] or "")
-        if key==own then
-            if not self._gtLastReply or clock()-self._gtLastReply>=2 then
-                self._gtLastReply=clock(); self:NotifyStatus(); if not data[2] then publishAlts() end
-            end
-        else
-            local s=self:GetPlayerStatusDB(key)
-            local localChars=self:GetGuildDB().localCharacters
-            if localChars and localChars[key] and s and s.timestamp and (not ts or s.timestamp>ts) then self:NotifyStatus(key) end
+        if data[2] and fullIdentity(data[2])~=ownFull() then return end
+        if not self._gtLastReply or clock()-self._gtLastReply>=2 then
+            self._gtLastReply=clock(); self:NotifyStatus()
         end
         return
     end
     if data[1]~="T" or #data~=13 then return end
-    local key=guildKey(data[4])
-    -- Legacy clients may send a short name even when it is ambiguous.
-    if not key and not data[4]:find("-",1,true) and norm(short(sender))==norm(data[4]) then key=from end
-    if not key or key==own then return end
+    local claimedFull=fullIdentity(data[4])
+    if not claimedFull or claimedFull~=fromFull then
+        D.ownerRejected=(D.ownerRejected or 0)+1
+        log("Rejected status not owned by sender")
+        return
+    end
+    local key=from
     local timestamp,rate,tax=tonumber(data[3]),tonumber(data[5]),signedCopper(tonumber(data[6]))
     local total=copper(tonumber(data[13]))
     if not copper(timestamp) or timestamp>time()+300 or not num(rate) or rate<0 or rate>1 or not tax or not total then return end
-    local values={}
+    if #data[2]>32 then return end
+    local values, sum={},0
     for i=7,11,2 do
         local k,v=data[i],copper(tonumber(data[i+1]))
-        if not k:match("^%d%d%d%d%-%d%d$") or not v or values[k]~=nil then return end
-        values[k]=v
+        local m=tonumber(k:match("^%d%d%d%d%-(%d%d)$"))
+        if not m or m<1 or m>12 or not v or values[k]~=nil or v>total then return end
+        values[k]=v; sum=sum+v
     end
+    if sum>total then return end
     local st=self:GetPlayerStatusDB(key,true)
-    if st.timestamp and (st.timestamp>timestamp or (st.timestamp==timestamp and from~=key)) then return end
+    -- A previously cached (possibly relayed) record must not block the first
+    -- authenticated owner update after upgrading, even with a newer timestamp.
+    if st.gt171Owner==fromFull and num(st.timestamp) and st.timestamp>timestamp then return end
+    st.gt171Owner=fromFull
     st.version,st.timestamp,st.rate,st.tax,st.updated=data[2],timestamp,rate,tax,time()
     local h=self:GetPlayerHistoryDB(key,true)
     local oldTotal=copper(h.total)
@@ -289,7 +319,7 @@ function A:OnCommReceived(prefix,message,channel,sender)
     D.applied=D.applied+1
     if from==key and oldTotal and total>oldTotal and self.db.profile.logging then
         local diff=total-oldTotal
-        say(tr(key.." contributed ",key.." hat beigetragen: ")..self:FormatMoney(diff))
+        say(string.format(GT_CONTRIBUTION_RECEIVED, key, self:FormatMoney(diff)))
     end
     refresh()
 end
@@ -318,9 +348,9 @@ local function moneyText(amount)
     local g=math.floor(amount/10000); local s=math.floor(amount/100)%100; local c=amount%100
     return ("%dg %02ds %02dc"):format(g,s,c)
 end
-local function announce(amount)
-    local message=tr("[GuildGoldTax] Contributed "..moneyText(amount).." to the guild bank.",
-        "[GuildGoldTax] "..moneyText(amount).." in die Gildenbank eingezahlt.")
+local function announce(amount,viaMail)
+    local message=viaMail and string.format(GT_ANNOUNCE_MAIL, moneyText(amount)) or
+        string.format(GT_ANNOUNCE_BANK, moneyText(amount))
     if A.db.profile.logging then say(message) end
     if A.db.profile.gt168Announce and not restricted() then
         local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
@@ -354,7 +384,7 @@ local function checkPending(current)
     return false
 end
 local function beginDeposit(amount,source,before)
-    if not available() or not guildOpen or personalOpen or not copper(amount) or amount==0 then return end
+    if not available() or not guildOpen or personalOpen or not copper(amount) or amount==0 or not ownKey() then return end
     if pending then return end
     before=before or wallet()
     if not before or before<amount then return end
@@ -393,6 +423,7 @@ function A:PLAYER_MONEY(...)
         local consumed=checkPending(current)
         if consumed then self:UpdatePlayerMoney(current); return end
     end
+    if delta~=0 and self.ConsumeMailIncome and self:ConsumeMailIncome(current) then self:UpdatePlayerMoney(current); return end
     if delta<0 then
         if guildOpen and not personalOpen then lastNegative={amount=-delta,at=clock(),before=before,after=current} end
         self:UpdatePlayerMoney(current)
@@ -410,17 +441,21 @@ function A:PLAYER_MONEY(...)
 end
 function A:PayTax()
     if not available() or not guildOpen or personalOpen then self:Print(GT_CHAT_OPEN_BANK); return end
+    if not ownKey() then self:PrintNotReady(); return end
     if pending or scheduled then return end
-    local tax=math.floor(math.max(0,self:GetTax()))
-    if tax<1 then self:PrintNothingToPay(); return end
+    local tax=math.floor(math.max(0,self.GetPayableTax and self:GetPayableTax() or self:GetTax()))
+    if tax<1 then
+        if self:GetTax()>0 then say(GT_MAIL_RESERVED_BANK) else self:PrintNothingToPay() end
+        return
+    end
     local token={}
     scheduled=token
     local guildId=self.guildId
     C_Timer.After(0.5,function()
         if scheduled~=token then return end
         scheduled=nil
-        if not available() or not guildOpen or personalOpen or self.guildId~=guildId or pending then return end
-        local amount=math.floor(math.max(0,self:GetTax()))
+        if not available() or not guildOpen or personalOpen or self.guildId~=guildId or pending or not ownKey() then return end
+        local amount=math.floor(math.max(0,self.GetPayableTax and self:GetPayableTax() or self:GetTax()))
         local current=wallet()
         if amount<1 or not current or amount>current then D.lastPayment="insufficient/unavailable gold"; return end
         self:UpdatePlayerMoney(current)
@@ -536,10 +571,494 @@ C_Timer.NewTicker(0.25,function()
     end
 end)
 
+-- Optional postal payments. The payer manually sends ordinary WoW mail, using
+-- a unique invoice reference. Only the configured banker can acknowledge it,
+-- after explicitly collecting a matching money-only letter. No auto-send,
+-- no protected mail field manipulation, no unverified credit or remote ledger edits.
+local mailTake
+local function mailDB()
+    if not available() then return end
+    local c=A.db.char[A.guildId]
+    if not c then return end
+    if type(c.gt171Mail)~="table" then c.gt171Mail={} end
+    local m=c.gt171Mail
+    if type(m.receipts)~="table" then m.receipts={} end
+    return m
+end
+local function configuredBank(m)
+    if not m or not m.enabled or not str(m.bank) or not m.bank:find("-",1,true) then return end
+    return fullIdentity(m.bank)
+end
+local function isBanker(m)
+    local bank=configuredBank(m)
+    return bank and bank==ownFull()
+end
+local function refOK(id)
+    return str(id) and #id<=48 and id:match("^GGT%-%d+%-%d+%-%d+$")~=nil
+end
+local function receiptKey(payer,id) return norm(payer)..":"..id end
+local function amountText(v) return A:FormatMoney(v).." ("..moneyText(v)..")" end
+local function queueReceipt(r)
+    push({"R",r.payer,r.id,tostring(r.amount)},false)
+end
+function A:GetPayableTax()
+    local m=mailDB()
+    local reserved=m and m.invoice and copper(m.invoice.amount) or 0
+    return math.max(0,self:GetTax()-reserved)
+end
+function A:MailPump()
+    local m=mailDB()
+    local i=m and m.invoice
+    if i and refOK(i.id) and copper(i.amount) and i.amount>0 and fullIdentity(i.bank) then
+        -- Re-request until acknowledged, including after logout/reload.
+        push({"M",i.bank,i.id,tostring(i.amount)},false)
+    end
+end
+function A:MailReceive(data,fromFull)
+    if #data~=4 or not refOK(data[3]) then return end
+    local target=fullIdentity(data[2])
+    if not target or target~=ownFull() then return end
+    local amount=copper(tonumber(data[4]))
+    if not amount or amount==0 then return end
+    local m=mailDB(); if not m then return end
+    if data[1]=="M" then
+        -- A request can only retrieve an existing receipt for its own sender.
+        -- No message can create or modify a bank receipt.
+        local r=m.receipts[receiptKey(fromFull,data[3])]
+        if r and r.payer==fromFull and r.id==data[3] and r.amount==amount then queueReceipt(r) end
+        return
+    end
+    local i=m.invoice
+    if not i or i.id~=data[3] or i.amount~=amount or fullIdentity(i.bank)~=fromFull then
+        D.mailRejected=(D.mailRejected or 0)+1
+        return
+    end
+    -- Consume the matching invoice once. The banker's reply is evidence from
+    -- the locally configured trusted character, not a Blizzard-signed receipt.
+    m.invoice=nil
+    self.db.char[self.guildId].tax=self:GetTax()-amount
+    self:WritePaymentToHistory(amount)
+    D.mailPaid=(D.mailPaid or 0)+1
+    self:NotifyStatus(); refresh(); announce(amount,true)
+    say(GT_MAIL_CONFIRMED..fromFull..": "..amountText(amount))
+end
+local function showInvoice(i)
+    say(GT_MAIL_INVOICE_INTRO)
+    say(GT_MAIL_RECIPIENT..i.bank)
+    say(GT_MAIL_SUBJECT..i.id)
+    say(GT_MAIL_ATTACH..amountText(i.amount))
+    say(GT_MAIL_SEND_ONCE)
+end
+function A:OnMailCommand()
+    local m=mailDB(); if not m then self:PrintNotReady(); return end
+    if m.invoice then showInvoice(m.invoice); self:MailPump(); return end
+    local bank=configuredBank(m)
+    if not ownKey() then self:PrintNotReady(); return end
+    if not bank then say(GT_MAIL_CONFIG_REQUIRED); return end
+    if bank==ownFull() then say(GT_MAIL_IS_BANKER); return end
+    if not self:IsMailInteractionActive() or restricted() then say(GT_MAIL_OPEN_FIRST); return end
+    if pending or scheduled then say(GT_MAIL_BANK_BUSY); return end
+    local amount=math.floor(math.max(0,self:GetTax()))
+    local current=wallet()
+    if amount<1 then self:PrintNothingToPay(); return end
+    local postage=1
+    if type(GetSendMailPrice)=="function" then
+        local ok,price=pcall(GetSendMailPrice)
+        if ok and copper(price) then postage=math.max(1,price) end
+    end
+    if not current or amount+postage>current then say(GT_MAIL_INSUFFICIENT); return end
+    m.sequence=(copper(m.sequence) or 0)+1
+    local id=("GGT-%d-%d-%d"):format(time(),math.random(100000,999999),m.sequence)
+    m.invoice={id=id,bank=bank,amount=amount,created=time()}
+    showInvoice(m.invoice)
+end
+function A:OnMailCancelCommand(confirmWord)
+    local m=mailDB(); if not m or not m.invoice then say(GT_MAIL_NO_INVOICE); return end
+    if confirmWord~="CONFIRM" then
+        say(GT_MAIL_CANCEL_WARNING); return
+    end
+    m.invoice=nil
+    say(GT_MAIL_CANCELLED)
+end
+local function inboxEntry(index)
+    if type(GetInboxHeaderInfo)~="function" then return end
+    local ok,_,_,sender,subject,money,cod,_,hasItem,_,returned,_,_,isGM=pcall(GetInboxHeaderInfo,index)
+    if not ok or not str(sender) or not refOK(subject) or not public(hasItem) or not public(returned) or not public(isGM) then return end
+    if hasItem and hasItem~=0 or returned or isGM or copper(cod)~=0 then return end
+    local amount=copper(money)
+    local payer=fullIdentity(sender)
+    if not amount or amount<1 or not payer or payer==ownFull() then return end
+    return {payer=payer,id=subject,amount=amount}
+end
+local function inboxCount()
+    if type(GetInboxNumItems)~="function" then return 0 end
+    local ok,n=pcall(GetInboxNumItems)
+    return ok and copper(n) or 0
+end
+local function bankAccess()
+    local m=mailDB()
+    if not m or not isBanker(m) then say(GT_MAIL_CONFIG_BANKER); return end
+    if not A:IsMailInteractionActive() or restricted() then say(GT_MAIL_OPEN_BANKER); return end
+    return m
+end
+function A:OnMailInboxCommand()
+    local m=bankAccess(); if not m then return end
+    local n=0
+    for index=1,inboxCount() do
+        local r=inboxEntry(index)
+        if r then
+            n=n+1
+            local done=m.receipts[receiptKey(r.payer,r.id)]
+            local action=done and GT_MAIL_ALREADY_CREDITED or
+                (" | |cffff8000|Haddon:GildenSteuer:mailcollect:"..index..":"..r.id.."|h["..GT_MAIL_COLLECT_CONFIRM.."]|h|r")
+            say(index..": "..r.payer.." | "..r.id.." | "..amountText(r.amount)..action)
+        end
+    end
+    if n==0 then say(GT_MAIL_NO_ELIGIBLE)
+    else say(GT_MAIL_COLLECT_INSTRUCTIONS) end
+    say(GT_MAIL_COLLECT_METHOD)
+end
+function A:OnMailCollectCommand(indexArg,idArg)
+    local m=bankAccess(); if not m then return end
+    if mailTake or pending or scheduled then say(GT_MAIL_BUSY); return end
+    local index=copper(tonumber(indexArg or ""))
+    if not index or index<1 or index>inboxCount() or not refOK(idArg) then say(GT_MAIL_COLLECT_USAGE); return end
+    local r=inboxEntry(index)
+    if not r or r.id~=idArg then say(GT_MAIL_CHANGED); return end
+    local k=receiptKey(r.payer,r.id)
+    if m.receipts[k] then say(GT_MAIL_DUPLICATE_CREDIT); return end
+    for other=1,inboxCount() do
+        if other~=index then
+            local x=inboxEntry(other)
+            if x and receiptKey(x.payer,x.id)==k then say(GT_MAIL_DUPLICATE_REFERENCE); return end
+        end
+    end
+    local before=wallet()
+    if not before or type(TakeInboxMoney)~="function" then say(GT_MAIL_API_UNAVAILABLE); return end
+    self:UpdatePlayerMoney(before)
+    mailTake={receipt=r,key=k,before=before,expires=clock()+10,guild=self.guildId,bank=ownFull()}
+    -- Explicit banker action; never auto-collect or auto-send mail.
+    local ok=pcall(TakeInboxMoney,index)
+    if not ok and mailTake then mailTake=nil; say(GT_MAIL_COLLECTION_REFUSED); return end
+    local current=wallet()
+    if current and self:ConsumeMailIncome(current) then self:UpdatePlayerMoney(current) end
+end
+-- Require BOTH the matching wallet increase and the actual letter's gold to
+-- disappear. MAIL_INBOX_UPDATE and PLAYER_MONEY can arrive in either order.
+local function letterHasMoney(p)
+    if not A:IsMailInteractionActive() or type(GetInboxNumItems)~="function" or type(GetInboxHeaderInfo)~="function" then return nil end
+    local ok,count=pcall(GetInboxNumItems)
+    if not ok or not copper(count) then return nil end
+    for index=1,count do
+        local good,_,_,sender,subject,money=pcall(GetInboxHeaderInfo,index)
+        if not good or not public(subject) then return nil end
+        if subject==p.receipt.id then
+            if not str(sender) or not copper(money) then return nil end
+            local identity=fullIdentity(sender)
+            if not identity then return nil end
+            if identity==p.receipt.payer and money>0 then return true end
+        end
+    end
+    return false
+end
+local function finishMailTake(p)
+    if mailTake~=p or not p.gained or letterHasMoney(p)~=false then return false end
+    local m=mailDB()
+    if not m or m.receipts[p.key] then mailTake=nil; return false end
+    mailTake=nil
+    p.receipt.received=time()
+    m.receipts[p.key]=p.receipt
+    D.mailCollected=(D.mailCollected or 0)+1
+    queueReceipt(p.receipt)
+    say(GT_MAIL_COLLECTED..p.receipt.payer.." | "..amountText(p.receipt.amount))
+    return true
+end
+local function checkMailTake(p)
+    if clock()>p.expires or A.guildId~=p.guild or ownFull()~=p.bank then
+        mailTake=nil
+        say(GT_MAIL_UNCONFIRMED)
+        return false
+    end
+    return true
+end
+function A:ConsumeMailIncome(current)
+    local p=mailTake
+    if not p or not current or not checkMailTake(p) then return false end
+    if p.gained then finishMailTake(p); return false end
+    if current==p.before then return false end
+    if current-p.before~=p.receipt.amount then
+        mailTake=nil
+        say(GT_MAIL_WALLET_MISMATCH); return false
+    end
+    -- Preserve the observed exact gain until the inbox update arrives; do not
+    -- suppress any further gold income during the confirmation window.
+    p.gained=true
+    finishMailTake(p)
+    return true
+end
+C_Timer.NewTicker(0.25,function()
+    local p=mailTake
+    if p and checkMailTake(p) then
+        if p.gained then finishMailTake(p)
+        else
+            local current=wallet()
+            if current and A:ConsumeMailIncome(current) then A:UpdatePlayerMoney(current) end
+        end
+    end
+end)
+local priorHyperlink=A.HandleAddonHyperlink
+function A:HandleAddonHyperlink(link)
+    if str(link) then
+        local index,id=link:match("^addon:GildenSteuer:mailcollect:(%d+):(.+)$")
+        if index and refOK(id) then self:OnMailCollectCommand(index,id); return end
+    end
+    if priorHyperlink then return priorHyperlink(self,link) end
+end
+-- Mailbox companion: independent UI; never invokes SendMail or replaces Blizzard handlers.
+local mailPanel, selectedReceipt, selectedPage, cancelRef
+local function visibleFrame(f)
+    if not f or not f.IsVisible then return false end
+    local ok,v=pcall(f.IsVisible,f)
+    return ok and public(v) and v==true
+end
+local function draftCopper()
+    if not SendMailMoney then return end
+    local fn=MoneyInputFrame_GetCopper
+    if type(fn)=="function" then return copper(fn(SendMailMoney)) end
+    if type(SendMailMoney.GetCopper)=="function" then return copper(SendMailMoney:GetCopper()) end
+    local g,s,c=SendMailMoneyGold,SendMailMoneySilver,SendMailMoneyCopper
+    if g and s and c then
+        local function read(f) local v=str(f:GetText()); if v=="" then return 0 end; return v and copper(tonumber(v)) end
+        local a,b,d=read(g),read(s),read(c)
+        if a and b and d then return copper(a*10000+b*100+d) end
+    end
+end
+local function draftEmpty()
+    if not SendMailNameEditBox or not SendMailSubjectEditBox or not SendMailBodyEditBox then return false end
+    if str(SendMailNameEditBox:GetText())~="" or str(SendMailSubjectEditBox:GetText())~="" or str(SendMailBodyEditBox:GetText())~="" then return false end
+    if draftCopper()~=0 or type(GetSendMailItem)~="function" then return false end
+    for n=1,(ATTACHMENTS_MAX_SEND or 12) do
+        local item=GetSendMailItem(n)
+        if not public(item) or item~=nil then return false end
+    end
+    return true
+end
+local function prepareNativeDraft(i)
+    -- Explicit click only, and only into a completely empty draft. A pending
+    -- invoice is never automatically re-filled, even after a failed send.
+    if not visibleFrame(MailFrame) or restricted() or not i then return false end
+    if type(MailFrameTab_OnClick)~="function" then return false end
+    if not visibleFrame(SendMailFrame) then MailFrameTab_OnClick(nil,2) end
+    if not visibleFrame(SendMailFrame) or not draftEmpty() then return false end
+    local sendMoney=SendMailSendMoneyButton
+    if not sendMoney or not sendMoney.GetChecked then return false end
+    local checked=sendMoney:GetChecked()
+    if not public(checked) or (checked~=true and checked~=1) then return false end
+    -- Only normal input controls are populated. Never call protected setters,
+    -- the send button handler, or SendMail. Blizzard retains final confirmation.
+    SendMailNameEditBox:SetText(i.bank)
+    SendMailSubjectEditBox:SetText(i.id)
+    if type(MoneyInputFrame_SetCopper)=="function" then
+        MoneyInputFrame_SetCopper(SendMailMoney,i.amount)
+    elseif SendMailMoney and type(SendMailMoney.SetCopper)=="function" then
+        SendMailMoney:SetCopper(i.amount)
+    elseif SendMailMoneyGold and SendMailMoneySilver and SendMailMoneyCopper then
+        SendMailMoneyGold:SetText(tostring(math.floor(i.amount/10000)))
+        SendMailMoneySilver:SetText(tostring(math.floor(i.amount/100)%100))
+        SendMailMoneyCopper:SetText(tostring(i.amount%100))
+    end
+    return str(SendMailNameEditBox:GetText())==i.bank and str(SendMailSubjectEditBox:GetText())==i.id and draftCopper()==i.amount
+end
+local function panelStatus(text)
+    if mailPanel then mailPanel.note:SetText(text) end
+end
+local function eligibleReceipts(m)
+    local list={}
+    for index=1,inboxCount() do
+        local r=inboxEntry(index)
+        if r and not m.receipts[receiptKey(r.payer,r.id)] then r.index=index; list[#list+1]=r end
+    end
+    return list
+end
+local function refreshMailPanel()
+    local p=mailPanel
+    if not p then return end
+    local m=mailDB()
+    if not visibleFrame(MailFrame) or not m or (not m.enabled and not m.invoice) then p:Hide(); return end
+    p:Show()
+    local i=m.invoice
+    local banker=not i and isBanker(m)
+    local mode=i and i.id or (banker and "banker" or "payer")
+    if p.mode~=mode then
+        if p.mode and p.mode~="payer" then p.note:SetText("") end
+        p.mode=mode
+    end
+    local bank=configuredBank(m)
+    local blocked=restricted() or not A:IsMailInteractionActive()
+    p.main:SetShown(not banker); p.cancel:SetShown(not banker and i~=nil)
+    p.next:SetShown(not not banker); p.collect:SetShown(not not banker)
+    p.recipient:SetShown(i~=nil); p.subject:SetShown(i~=nil)
+    p.recLabel:SetShown(i~=nil); p.subLabel:SetShown(i~=nil)
+    if banker then
+        local rows=eligibleReceipts(m)
+        local pos=math.min(math.max(selectedPage or 1,1),math.max(1,#rows))
+        selectedPage=pos
+        local r=rows[pos]
+        -- Keep a displayed snapshot. The click handler checks it again.
+        selectedReceipt=r
+        p.info:SetText(r and (GT_MAIL_LETTER..pos.." / "..#rows.."\n"..r.payer.."\n"..moneyText(r.amount).."\n"..r.id) or GT_MAIL_NO_ELIGIBLE_PANEL)
+        p.next:SetEnabled(#rows>1 and not blocked)
+        p.collect:SetEnabled(r~=nil and not blocked and not mailTake and not pending and not scheduled)
+        p.cancel:Hide()
+    else
+        selectedReceipt=nil
+        if i then
+            p.info:SetText(GT_MAIL_RESERVED..moneyText(i.amount).."\n"..GT_MAIL_WAIT_CONFIRM)
+            if p.recipient:GetText()~=i.bank then p.recipient:SetText(i.bank) end
+            if p.subject:GetText()~=i.id then p.subject:SetText(i.id) end
+            p.main:SetText(GT_MAIL_REQUEST_CONFIRM)
+            p.main:SetEnabled(not blocked)
+            if cancelRef~=i.id then p.cancel:SetText(GT_MAIL_CANCEL_BUTTON) end
+            p.cancel:SetEnabled(not blocked)
+        else
+            cancelRef=nil
+            p.info:SetText(GT_MAIL_OUTSTANDING..moneyText(math.max(0,math.floor(A:GetTax()))).."\n"..GT_MAIL_BANKER..(bank or GT_MAIL_NOT_CONFIGURED))
+            p.main:SetText(GT_MAIL_PAY_BUTTON)
+            p.main:SetEnabled(bank~=nil and not blocked and A:GetTax()>=1 and not pending and not scheduled)
+        end
+    end
+end
+local function buildMailPanel()
+    if mailPanel or not MailFrame or InCombatLockdown() then return end
+    local p=CreateFrame("Frame","GuildGoldTaxMailboxPanel",MailFrame,"BackdropTemplate")
+    p:SetSize(304,312); p:SetPoint("TOPLEFT",MailFrame,"TOPRIGHT",8,0)
+    p:SetFrameStrata("DIALOG"); p:SetClampedToScreen(true)
+    p:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=14,insets={left=3,right=3,top=3,bottom=3}})
+    p:SetBackdropColor(.045,.065,.09,.97); p:SetBackdropBorderColor(.85,.55,.18,1)
+    local function label(y,template)
+        local t=p:CreateFontString(nil,"OVERLAY",template or "GameFontHighlightSmall")
+        t:SetPoint("TOPLEFT",14,y); t:SetWidth(276); t:SetJustifyH("LEFT"); t:SetWordWrap(true); return t
+    end
+    local title=label(-13,"GameFontNormalLarge"); title:SetText("GuildGoldTax")
+    p.info=label(-39); p.recLabel=label(-85); p.recLabel:SetText(GT_MAIL_COPY_RECIPIENT)
+    p.subLabel=label(-128); p.subLabel:SetText(GT_MAIL_COPY_SUBJECT)
+    local function copyField(y)
+        local e=CreateFrame("EditBox",nil,p,"InputBoxTemplate")
+        e:SetSize(266,20); e:SetPoint("TOPLEFT",19,y); e:SetAutoFocus(false)
+        e:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
+        e:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+        e:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
+        return e
+    end
+    p.recipient=copyField(-103); p.subject=copyField(-146)
+    p.note=label(-221); p.note:SetTextColor(.95,.78,.42)
+    local function button(y,text,callback)
+        local b=CreateFrame("Button",nil,p,"UIPanelButtonTemplate")
+        b:SetSize(276,24); b:SetPoint("TOPLEFT",14,y); b:SetText(text); b:SetScript("OnClick",callback); return b
+    end
+    p.main=button(-173,"",function()
+        local m=mailDB(); if not m or restricted() or not visibleFrame(MailFrame) then return end
+        if m.invoice then
+            A:MailPump(); panelStatus(GT_MAIL_CONFIRM_REQUESTED)
+        else
+            A:OnMailCommand()
+            if m.invoice then
+                local ok,filled=pcall(prepareNativeDraft,m.invoice)
+                panelStatus(ok and filled and GT_MAIL_CHECK_SEND or GT_MAIL_FILL_MANUALLY)
+            end
+        end
+        refreshMailPanel()
+    end)
+    p.cancel=button(-199,"",function()
+        local m=mailDB(); local i=m and m.invoice
+        if not i or restricted() or not visibleFrame(MailFrame) then return end
+        if cancelRef~=i.id then
+            cancelRef=i.id; p.cancel:SetText(GT_MAIL_CANCEL_CONFIRM)
+            panelStatus(GT_MAIL_CANCEL_PANEL_WARNING)
+        else
+            A:OnMailCancelCommand("CONFIRM"); cancelRef=nil
+            p.mode="payer"
+            panelStatus(GT_MAIL_CANCEL_PANEL_DONE)
+        end
+        refreshMailPanel()
+    end)
+    p.next=button(-173,GT_MAIL_NEXT,function()
+        local m=mailDB(); if not m or not isBanker(m) or restricted() then return end
+        local n=#eligibleReceipts(m); if n>0 then selectedPage=(selectedPage or 1)%n+1 end
+        refreshMailPanel()
+    end)
+    p.collect=button(-199,GT_MAIL_COLLECT_CONFIRM,function()
+        local r=selectedReceipt; local m=mailDB()
+        if not r or not m or not isBanker(m) or restricted() or not visibleFrame(MailFrame) then return end
+        local current=inboxEntry(r.index)
+        if not current or current.payer~=r.payer or current.id~=r.id or current.amount~=r.amount then
+            panelStatus(GT_MAIL_INBOX_CHANGED); refreshMailPanel(); return
+        end
+        A:OnMailCollectCommand(tostring(r.index),r.id)
+        panelStatus(GT_MAIL_WAIT_NEXT)
+        refreshMailPanel()
+    end)
+    -- No hooks on Blizzard's protected send or collection buttons.
+    p:Hide(); mailPanel=p
+end
+local function updateMailbox()
+    if not visibleFrame(MailFrame) then
+        if mailPanel then mailPanel:Hide() end
+        selectedPage,selectedReceipt,cancelRef=nil,nil,nil
+        return
+    end
+    if InCombatLockdown() then if mailPanel then mailPanel:Hide() end; return end
+    local m=mailDB()
+    if not m or (not m.enabled and not m.invoice) then if mailPanel then mailPanel:Hide() end; return end
+    buildMailPanel(); refreshMailPanel()
+end
+-- MailFrame may be load-on-demand. Events and a lightweight visible-only
+-- refresh handle late frame creation and guild roster readiness without relog.
+local mailboxEvents=CreateFrame("Frame")
+for _,event in ipairs({"MAIL_SHOW","MAIL_CLOSED","MAIL_INBOX_UPDATE","MAIL_SEND_SUCCESS","MAIL_FAILED","PLAYER_REGEN_ENABLED"}) do mailboxEvents:RegisterEvent(event) end
+mailboxEvents:SetScript("OnEvent",function(_,event)
+    if event=="MAIL_CLOSED" then
+        if mailPanel then mailPanel:Hide(); mailPanel.note:SetText("") end
+        selectedPage,selectedReceipt,cancelRef=nil,nil,nil
+    else
+        C_Timer.After(0,updateMailbox)
+    end
+end)
+C_Timer.NewTicker(.5,function()
+    if visibleFrame(MailFrame) or (mailPanel and mailPanel:IsShown()) then updateMailbox() end
+end)
+
+function A:MailDiagnostics()
+    local m=mailDB()
+    say("Mail enabled="..tostring(m and not not m.enabled or false).." | invoice="..tostring(m and m.invoice~=nil or false).." | collected="..tostring(D.mailCollected or 0).." | paid="..tostring(D.mailPaid or 0).." | rejected="..tostring(D.mailRejected or 0))
+end
+A.commands.mail="OnMailCommand"
+A.commands.mailcancel="OnMailCancelCommand"
+A.commands.mailinbox="OnMailInboxCommand"
+A.commands.mailcollect="OnMailCollectCommand"
+if GildenSteuerSettings and GildenSteuerSettings.AceConfig then
+    local args=GildenSteuerSettings.AceConfig.args
+    args.gt171MailHeader={type="header",order=160,name=GT_MAIL_SETTINGS_TITLE}
+    args.gt171MailEnabled={type="toggle",order=161,width="full",name=GT_MAIL_SETTINGS_ENABLED,
+        desc=GT_MAIL_SETTINGS_ENABLED_DESC,
+        get=function() local m=mailDB(); return m and not not m.enabled or false end,
+        set=function(_,v) local m=mailDB(); if m then m.enabled=v end end,
+        disabled=function() return not available() end}
+    args.gt171MailBank={type="input",order=162,width="full",name=GT_MAIL_SETTINGS_BANKER,
+        desc=GT_MAIL_SETTINGS_BANKER_DESC,
+        get=function() local m=mailDB(); return m and m.bank or "" end,
+        set=function(_,v) local m=mailDB(); if m then m.bank=v end end,
+        validate=function(_,v) if v=="" or (#v<=100 and v:match("^[^%-\t\r\n]+%-.+$")) then return true end; return GT_MAIL_SETTINGS_BANKER_VALIDATION end,
+        disabled=function() return not available() end}
+    args.gt171MailHelp={type="description",order=163,width="full",name=GT_MAIL_SETTINGS_HELP}
+    args.gt171MailStart={type="execute",order=164,width="full",name=GT_MAIL_SETTINGS_PREPARE,func=function() A:OnMailCommand() end,disabled=function() return not available() end}
+    args.gt171MailInbox={type="execute",order=165,width="full",name=GT_MAIL_SETTINGS_INBOX,func=function() A:OnMailInboxCommand() end,disabled=function() return not available() end}
+end
+
 -- Diagnostics and opt-in guild chat. No account or character identifiers in output.
 function A:OnDiagnosticCommand()
     local ver,build=GetBuildInfo()
-    say("GuildGoldTax 16.10 | WoW "..tostring(ver).." ("..tostring(build)..")")
+    say("GuildGoldTax 17.3 | WoW "..tostring(ver).." ("..tostring(build)..")")
     say("Ready="..tostring(not not available()).." | bank="..D.lastBank.." | opens="..D.opens.." | calls="..D.calls.." | moneyEvents="..D.moneyEvents)
     say("Hooks: legacy="..tostring(D.legacyHook).." modern="..tostring(D.modernHook).." | lastDelta="..D.lastDelta.." | payment="..D.lastPayment)
     say("Confirmed="..D.confirmed.." | unconfirmed="..D.unconfirmed.." | sent="..D.sent.." | received="..D.received.." | applied="..D.applied.." | refused="..D.refused.." | sendResult="..D.lastSend)
@@ -547,13 +1066,15 @@ function A:OnDiagnosticCommand()
     say("Attempts="..tostring(D.attempted or 0).." | block="..restrictionReason().." | queue="..#(self.outgoingQueue or {}))
     say("direct="..tostring(self.db.profile.direct).." | autopay="..tostring(self.db.profile.autopay).." | announce="..tostring(not not self.db.profile.gt168Announce).." | logging="..tostring(self.db.profile.logging))
     say("Announcement API="..tostring(D.announceResult or "not attempted"))
+    say("Owner rejected="..tostring(D.ownerRejected or 0).." | Offline relay=disabled")
+    if self.MailDiagnostics then self:MailDiagnostics() end
     say("Prefix="..PREFIX.." | mailActive="..tostring(self:IsMailInteractionActive()).." | ignoreMail="..tostring(self.db.profile.ignoreMailIncome).." | incomeEvents="..D.incomeEvents.." | mailActiveEvents="..D.mailActiveEvents)
     local registered = "unknown"
     if C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered then
         local ok, value = pcall(C_ChatInfo.IsAddonMessagePrefixRegistered, PREFIX)
         if ok and public(value) then registered=tostring(value) end
     end
-    say("Prefix registered="..registered.." | Commands: /ggtax sync | /ggtax diagnose | /ggtax debug")
+    say("Prefix registered="..registered.." | Commands: /ggtax sync | /ggtax diagnose | /ggtax debug | /ggtax mail")
 end
 function A:OnDebug168Command()
     self.db.profile.debug=not self.db.profile.debug
@@ -563,8 +1084,8 @@ A.commands.diagnose="OnDiagnosticCommand"
 A.commands.debug="OnDebug168Command"
 if GildenSteuerSettings and GildenSteuerSettings.AceConfig then
     GildenSteuerSettings.AceConfig.args.gt168Announce={type="toggle",order=203,width="full",descStyle="inline",
-        name=tr("Announce contributions in guild chat","Beiträge im Gildenchat ankündigen"),
-        desc=tr("Optional public message after a confirmed guild contribution. Off by default.","Optionale öffentliche Nachricht nach einem bestätigten Gildenbeitrag. Standardmäßig aus."),
+        name=GT_ANNOUNCE_SETTING,
+        desc=GT_ANNOUNCE_DESC,
         get=function() return not not A.db.profile.gt168Announce end,
         set=function(_,value) A.db.profile.gt168Announce=value end}
 end
@@ -573,8 +1094,12 @@ end
 -- The core registers the new prefix before this compatibility layer loads.
 local loadedFrame=CreateFrame("Frame")
 loadedFrame:RegisterEvent("PLAYER_LOGIN")
-loadedFrame:SetScript("OnEvent",function(frame)
-    frame:UnregisterAllEvents()
-    say(tr("16.10 loaded. Commands: /ggtax or /guildgoldtax. Diagnostic: /ggtax diagnose.",
-        "16.10 geladen. Befehle: /ggtax oder /guildgoldtax. Diagnose: /ggtax diagnose."))
+loadedFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+loadedFrame:SetScript("OnEvent",function(frame,event)
+    if event=="PLAYER_ENTERING_WORLD" then
+        C_Timer.After(1,function() A.QueueIteration() end)
+        return
+    end
+    frame:UnregisterEvent("PLAYER_LOGIN")
+    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.3")))
 end)
