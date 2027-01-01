@@ -1,7 +1,7 @@
-local VERSION = "16.3"
+local VERSION = "17.0"
 local DEVELOPMENT = false
-local SLASH_COMMAND = "gt"
-local MESSAGE_PREFIX = "GT"
+local SLASH_COMMAND = "guildgoldtax"
+local MESSAGE_PREFIX = "GuildGoldTax"
 local REFRESH_ALL_PERIOD = 1 * 60
 local REFRESH_PLAYER_STATUS_PERIOD = 3 * 60 * 60
 local PURGE_DATA_PERIOD = 3 * 60
@@ -729,11 +729,11 @@ end
 
 function GildenSteuer:OnSlashCommand(input, val)
 	local args = {}
-	for word in input:gmatch("%S+") do
+	for word in (input or ""):gmatch("%S+") do
 		table.insert(args, word)
 	end
 
-	local _, operation = next(args)
+	local operation = args[1] and args[1]:lower()
 	if operation == nil then
 		operation = ""
 	end
@@ -741,7 +741,7 @@ function GildenSteuer:OnSlashCommand(input, val)
 	if self.commands[operation] then
 		self[self.commands[operation]](self)
 	else
-		self:Debug("Unknown command: " .. operation)
+		self:Print("GuildGoldTax: /ggtax [sync|diagnose|debug|status]")
 	end
 end
 
@@ -943,47 +943,38 @@ end
 -- Robustere Mail-Detektion: prüft Frame-Visibility und räumt Flag auf, falls Events ausbleiben.
 
 -- Helper: prüfe echtes Mail-Frame-Visibility (arbeitet mit Classic/Retails Varianten)
+-- IsShown() on a child remains true when its parent is hidden.
+-- Check actual visibility and the current Blizzard interaction, not a stale flag.
 local function IsMailFrameOpen()
-    -- Viele Clients benutzen InboxFrame / MailFrame, teste beide falls vorhanden
-    if InboxFrame and InboxFrame:IsShown() then return true end
-    if MailFrame and MailFrame:IsShown() then return true end
-    -- Fallback: falls es andere custom frames gibt, erweitere hier
+    local function visible(frame)
+        if not frame or not frame.IsVisible then return false end
+        local ok, value = pcall(frame.IsVisible, frame)
+        return ok and not (issecretvalue and issecretvalue(value)) and value == true
+    end
+    if visible(MailFrame) or (not MailFrame and visible(InboxFrame)) then return true end
+    local manager = C_PlayerInteractionManager
+    if manager and manager.IsInteractingWithNpcOfType then
+        local kind = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo or 17
+        local ok, value = pcall(manager.IsInteractingWithNpcOfType, kind)
+        if ok and not (issecretvalue and issecretvalue(value)) and value == true then return true end
+    end
     return false
 end
 
+function GildenSteuer:IsMailInteractionActive()
+    local active = IsMailFrameOpen()
+    self.isMailOpened = active
+    return active
+end
+
 function GildenSteuer:MAIL_SHOW()
-    self:Debug("MAIL_SHOW -> Mailbox geöffnet (event)")
     self.isMailOpened = true
-
-    -- Hook sicherheitshalber das OnHide des InboxFrame / MailFrame falls verfügbar,
-    -- damit wir das Flag auch säubern, wenn MAIL_CLOSED nicht kommt.
-    if InboxFrame and not self._mailHooked then
-        self._mailHooked = true
-        InboxFrame:HookScript("OnHide", function()
-            self:Debug("InboxFrame OnHide -> Mailbox geschlossen (hook)")
-            self.isMailOpened = false
-        end)
-    end
-    if MailFrame and not self._mailHookedMailFrame then
-        self._mailHookedMailFrame = true
-        MailFrame:HookScript("OnHide", function()
-            self:Debug("MailFrame OnHide -> Mailbox geschlossen (hook)")
-            self.isMailOpened = false
-        end)
-    end
-
-    -- Safety-timer: überprüfe nach kurzer Zeit, ob das Frame wirklich offen ist.
-    C_Timer.After(1, function()
-        if not IsMailFrameOpen() then
-            self:Debug("MAIL_SHOW: Mailframe nicht sichtbar -> Flag bereinigt")
-            self.isMailOpened = false
-        end
-    end)
+    self:Debug("MAIL_SHOW")
 end
 
 function GildenSteuer:MAIL_CLOSED()
-    self:Debug("MAIL_CLOSED -> Mailbox geschlossen (event)")
     self.isMailOpened = false
+    self:Debug("MAIL_CLOSED")
 end
 
 -- ===== Spieler-Handel (Trade) =====
@@ -1005,7 +996,10 @@ function GildenSteuer:TRADE_CLOSED()
     self.tradeGraceUntil = GetTime() + TRADE_GRACE_SECONDS
 end
 local function IsTradeIncomeActive(self)
-    if self.isTradeOpened then return true end
+    if self.isTradeOpened then
+        if TradeFrame and TradeFrame.IsVisible and TradeFrame:IsVisible() then return true end
+        self.isTradeOpened = false
+    end
     return (self.tradeGraceUntil or 0) > GetTime()
 end
 
@@ -1016,10 +1010,12 @@ local NORMAL_INCOME_GRACE_SECONDS = 2.0
 function GildenSteuer:SetNormalIncomeWindow(seconds)
     self:Debug("Normal Income window set for " .. tostring(seconds) .. "s")
     self.isNormalIncomeWindow = true
+    local token = {}
+    self._normalIncomeToken = token
     C_Timer.After(seconds, function()
-        if self.isNormalIncomeWindow then -- Nur ausschalten, wenn es nicht direkt wieder gesetzt wurde
-            self:Debug("Normal Income window closed")
+        if self._normalIncomeToken == token then
             self.isNormalIncomeWindow = false
+            self._normalIncomeToken = nil
         end
     end)
 end
@@ -1091,19 +1087,15 @@ function GildenSteuer:PLAYER_MONEY(...)
         -- ===== Ende Trade-Priorität =====
 
         -- 2) MAIL-Check (nur relevant, wenn Option aktiv)
-        local isMailIncome = self.db.profile.ignoreMailIncome and (self.isMailOpened or (IsMailFrameOpen and IsMailFrameOpen()))
-        if isMailIncome and self.isNormalIncomeWindow then
-            -- Normal-Income-Fenster (Loot/Quest/Vendor) überschreibt Mail-Ignorieren
-            self:Debug("Mail income flag active, but Normal Income Grace Period active -> NOT mail income, tax is due.")
-            isMailIncome = false
-            self.isNormalIncomeWindow = false
-        elseif isMailIncome then
-            self:Debug("Mail income detected and ignoreMailIncome=true -> will skip tax unless other rules force it")
+        local mailActive = self:IsMailInteractionActive()
+        local isMailIncome = self.db.profile.ignoreMailIncome and mailActive
+        if isMailIncome then
+            self:Debug("Active mailbox interaction -> mail income excluded")
         end
 
         -- 3) BANK-Check
         local isBankWithdraw = false
-        local timeSinceBank = GetTime() - (self.lastBankInteraction or 0)
+        local timeSinceBank = self.lastBankInteraction and (GetTime() - self.lastBankInteraction) or math.huge
 
         if self.isPayingTax then
             self:Debug("Currently paying tax -> treating as bank withdraw")
@@ -1111,7 +1103,7 @@ function GildenSteuer:PLAYER_MONEY(...)
         elseif self.isBankOpened then
             self:Debug("Bank is currently open -> treating as bank withdraw")
             isBankWithdraw = true
-        elseif timeSinceBank <= 10 then -- BANK_GRACE_SECONDS
+        elseif timeSinceBank <= 10 and not self.isNormalIncomeWindow then -- BANK_GRACE_SECONDS
             self:Debug("Within bank grace period (" .. tostring(timeSinceBank) .. "s) -> treating as bank withdraw")
             isBankWithdraw = true
         end
@@ -1249,6 +1241,7 @@ end
 GildenSteuer:RegisterComm(MESSAGE_PREFIX)
 
 GildenSteuer:RegisterChatCommand(SLASH_COMMAND, "OnSlashCommand")
+GildenSteuer:RegisterChatCommand("ggtax", "OnSlashCommand")
 
 GildenSteuer:RegisterEvent("PLAYER_ENTERING_WORLD")
 GildenSteuer:RegisterEvent("PLAYER_MONEY")

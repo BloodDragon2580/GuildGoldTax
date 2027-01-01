@@ -1,9 +1,9 @@
--- GuildGoldTax 16.8 - Midnight compatibility layer for the 16.7 source.
+-- GuildGoldTax 16.10 - Midnight compatibility layer.
 -- Loaded after the original core, settings and GUI. No SavedVariables reset.
 local A = GildenSteuer
-if not A or A._midnight168 then return end
-A._midnight168 = true
-local PREFIX = "GT"
+if not A or A._midnight1610 then return end
+A._midnight1610 = true
+local PREFIX = "GuildGoldTax"
 local INTERACTION = Enum and Enum.PlayerInteractionType or {}
 local GUILD = INTERACTION.GuildBanker or 10
 local BANK = INTERACTION.Banker or 8
@@ -27,9 +27,9 @@ local function clock() return GetTime() end
 local function wallet() return copper(GetMoney()) end
 local function available() return A.db and A.isReady and A.guildId and A.playerName and IsInGuild() end
 local function say(s) A:Print(s) end
-local D = {opens=0, calls=0, moneyEvents=0, confirmed=0, unconfirmed=0,
+local D = {mailActiveEvents=0, incomeEvents=0, opens=0, calls=0, moneyEvents=0, confirmed=0, unconfirmed=0,
     sent=0, received=0, applied=0, refused=0, lastSend="-", lastBank="-", lastDelta="-", lastPayment="-"}
-local function log(s) if A.db then A:Debug("16.8: " .. s) end end
+local function log(s) if A.db then A:Debug("16.10: " .. s) end end
 local function refresh()
     if A.GUI then
         A.GUI.updated = nil
@@ -75,6 +75,18 @@ if A.GUI and A.GUI.RefreshTable then
         return oldRefresh(self)
     end
 end
+-- Send full roster identities on the wire, even if the local UI uses short names.
+local function wireName(key)
+    local found
+    for i=1,(num(A.numberMembers) or 0) do
+        local full=str(GetGuildRosterInfo(i))
+        if full and (str(Ambiguate(full,"guild")) or full)==key then
+            if found and found~=full then return nil end
+            found=full
+        end
+    end
+    return found
+end
 local function ownKey()
     local name, realm = UnitFullName("player")
     name, realm = str(name), str(realm)
@@ -91,7 +103,7 @@ local function alignOwn()
     return key
 end
 
--- Wire protocol is still the 16.7 GT / S / T protocol. Local history is
+-- The S / T payload format is unchanged, with a unique GuildGoldTax prefix. Local history is
 -- authoritative; never require our own server echo to display our contribution.
 local function push(data, first)
     local q = A.outgoingQueue
@@ -112,10 +124,15 @@ function A:NotifyStatus(playerName)
     local s = self:GetStatus(playerName)
     if not s or not s.version or not num(s.timestamp) or not num(s.rate) or not num(s.tax) then return end
     if playerName == key then
+        local g=self:GetGuildDB()
+        g.localCharacters=g.localCharacters or {}
+        g.localCharacters[key]=true
         local own = self:GetPlayerStatusDB(key,true)
         own.version, own.timestamp, own.rate, own.tax, own.updated = s.version,s.timestamp,s.rate,s.tax,time()
     end
-    local data = {"T",s.version,tostring(s.timestamp),playerName,tostring(s.rate),tostring(math.floor(s.tax))}
+    local identity=wireName(playerName)
+    if not identity then return end
+    local data = {"T",s.version,tostring(s.timestamp),identity,tostring(s.rate),tostring(math.floor(s.tax))}
     local month, year = tonumber(date("%m")), tonumber(date("%Y"))
     for i=1,3 do
         local k = self:HistoryKey(year,month)
@@ -125,19 +142,31 @@ function A:NotifyStatus(playerName)
     data[#data+1]=tostring(copper(s.total) or 0)
     push(data,playerName==key)
 end
+-- The realm capability flag is not a reliable live channel permission test.
+-- Observe it separately; obey actual chat lockdown and native send results.
+local function flag(name)
+    local fn=C_ChatInfo and C_ChatInfo[name]
+    if not fn then return "unavailable" end
+    local ok,r=pcall(fn)
+    if not ok or not public(r) or type(r)~="boolean" then return "unknown" end
+    return r
+end
 local function restricted()
     if InCombatLockdown() then return true end
-    if C_ChatInfo and C_ChatInfo.AreOutgoingAddonChatMessagesRestricted then
-        local ok, r=pcall(C_ChatInfo.AreOutgoingAddonChatMessagesRestricted)
-        if not ok or not public(r) or r then return true end
-    end
-    return false
+    local state=flag("InChatMessagingLockdown")
+    return state==true or state=="unknown"
+end
+local function restrictionReason()
+    if InCombatLockdown() then return "combat" end
+    if restricted() then return "chat lockdown" end
+    return "none"
 end
 function A:SendData(data)
-    if not available() or restricted() then D.lastSend="restricted/not ready"; return false end
+    if not available() or restricted() then D.lastSend=not available() and "not ready" or restrictionReason(); return false end
     if not C_ChatInfo or not C_ChatInfo.SendAddonMessage then D.lastSend="API missing"; return false end
     local payload=table.concat(data,"\t")
     if #payload>255 then D.lastSend="payload too large"; D.refused=D.refused+1; return nil end
+    D.attempted=(D.attempted or 0)+1
     local ok,result=pcall(C_ChatInfo.SendAddonMessage,PREFIX,payload,"GUILD")
     D.lastSend=ok and public(result) and tostring(result) or "API error/restricted"
     if ok and public(result) and (result==0 or result==true) then
@@ -145,24 +174,20 @@ function A:SendData(data)
     end
     D.refused=D.refused+1; log("send refused: "..D.lastSend)
     -- Re-register if the game reports InvalidPrefix. Retry through the queue only.
-    if ok and public(result) and result==1 and C_ChatInfo.RegisterAddonMessagePrefix then
+    if ok and public(result) and Enum and Enum.SendAddonMessageResult and result==Enum.SendAddonMessageResult.InvalidPrefix and C_ChatInfo.RegisterAddonMessagePrefix then
         pcall(C_ChatInfo.RegisterAddonMessagePrefix,PREFIX)
     end
     return false
 end
 local function requestAll() push({"S"},false) end
-local function fillMissing()
-    local statuses=A:GetStatusDB()
-    local queued=0
-    for i=1,(num(A.numberMembers) or 0) do
-        local full=str(GetGuildRosterInfo(i))
-        local key=full and (str(Ambiguate(full,"guild")) or full)
-        if key and key~=A.playerName and (not statuses[key] or not statuses[key].timestamp) then
-            A._gtRequests=A._gtRequests or {}
-            if not A._gtRequests[key] or clock()-A._gtRequests[key]>600 then
-                A._gtRequests[key]=clock(); push({"S",key},false); queued=queued+1
-                if queued>=5 then break end
-            end
+-- Only relay characters actually observed on this installation, not arbitrary
+-- remote caches. Old alts are enrolled when they next log in; no data reset.
+local function publishAlts()
+    local g=A:GetGuildDB()
+    for key in pairs(g.localCharacters or {}) do
+        if key~=A.playerName and guildKey(key)==key then
+            local st=A:GetPlayerStatusDB(key)
+            if st and st.timestamp and st.version then A:NotifyStatus(key) end
         end
     end
 end
@@ -180,8 +205,10 @@ local function pump()
     local now=clock()
     if now>=nextOwn then A:NotifyStatus(); nextOwn=now+120 end
     if now>=nextRequest then requestAll(); nextRequest=now+300 end
-    if now>=nextMissing then fillMissing(); nextMissing=now+60 end
-    if now<nextSend or restricted() then return end
+    if now>=nextMissing then publishAlts(); nextMissing=now+120 end
+    if restricted() then D.lastBlock=restrictionReason(); return end
+    D.lastBlock="none"
+    if now<nextSend then return end
     local data=A.outgoingQueue[1]
     if not data then return end
     local result=A:SendData(data)
@@ -200,9 +227,13 @@ function A.QueueIteration()
     pump()
 end
 function A:OnSyncCommand()
-    if not available() then self:PrintNotReady(); return end
-    scopeQueue(); self:NotifyStatus(); requestAll(); nextSend=0; nextRequest=clock()+300; pump()
-    say(tr("Guild synchronization queued.","Gildensynchronisierung eingereiht."))
+    if not available() then self:PrintNotReady(); say("GuildGoldTax 16.10: /ggtax diagnose"); return end
+    scopeQueue(); self:NotifyStatus(); requestAll(); publishAlts(); nextOwn=clock()+120; nextMissing=clock()+120; nextRequest=clock()+300; pump()
+    if restricted() then
+        say(tr("Sync queued; waiting for chat/combat restrictions to end.","Synchronisierung wartet auf das Ende der Chat-/Kampfsperre."))
+    else
+        say(tr("Guild synchronization queued. API result: ","Gildensynchronisierung eingereiht. API-Ergebnis: ")..D.lastSend)
+    end
 end
 
 -- The old receiver required a cached timestamp even to answer for itself.
@@ -225,11 +256,12 @@ function A:OnCommReceived(prefix,message,channel,sender)
         local ts=tonumber(data[3] or "")
         if key==own then
             if not self._gtLastReply or clock()-self._gtLastReply>=2 then
-                self._gtLastReply=clock(); self:NotifyStatus()
+                self._gtLastReply=clock(); self:NotifyStatus(); if not data[2] then publishAlts() end
             end
         else
             local s=self:GetPlayerStatusDB(key)
-            if s and s.timestamp and (not ts or s.timestamp>ts) then self:NotifyStatus(key) end
+            local localChars=self:GetGuildDB().localCharacters
+            if localChars and localChars[key] and s and s.timestamp and (not ts or s.timestamp>ts) then self:NotifyStatus(key) end
         end
         return
     end
@@ -251,9 +283,14 @@ function A:OnCommReceived(prefix,message,channel,sender)
     if st.timestamp and (st.timestamp>timestamp or (st.timestamp==timestamp and from~=key)) then return end
     st.version,st.timestamp,st.rate,st.tax,st.updated=data[2],timestamp,rate,tax,time()
     local h=self:GetPlayerHistoryDB(key,true)
+    local oldTotal=copper(h.total)
     for k,v in pairs(values) do h[k]=v end
     h.total=total
     D.applied=D.applied+1
+    if from==key and oldTotal and total>oldTotal and self.db.profile.logging then
+        local diff=total-oldTotal
+        say(tr(key.." contributed ",key.." hat beigetragen: ")..self:FormatMoney(diff))
+    end
     refresh()
 end
 
@@ -288,7 +325,8 @@ local function announce(amount)
     if A.db.profile.gt168Announce and not restricted() then
         local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
         if send then
-            local ok=pcall(send,message,"GUILD")
+            local ok,result=pcall(send,message,"GUILD")
+            D.announceResult=ok and public(result) and tostring(result) or "error/restricted"
             if not ok then log("Guild chat announcement refused") end
         end
     end
@@ -362,7 +400,13 @@ function A:PLAYER_MONEY(...)
     end
     if delta>0 then lastNegative=nil end
     -- Preserve income / mail / trade calculation from the existing addon.
-    return originalMoney(self,...)
+    local taxBefore = self:GetTax()
+    if delta>0 then
+        D.incomeEvents=D.incomeEvents+1
+        if self.db.profile.ignoreMailIncome and self:IsMailInteractionActive() then D.mailActiveEvents=D.mailActiveEvents+1 end
+    end
+    originalMoney(self,...)
+    if delta>0 and available() and self:GetTax()~=taxBefore then refresh() end
 end
 function A:PayTax()
     if not available() or not guildOpen or personalOpen then self:Print(GT_CHAT_OPEN_BANK); return end
@@ -384,8 +428,14 @@ function A:PayTax()
         if not p then return end
         self:PrintPayingTax(amount)
         local ok,err
-        if type(DepositGuildBankMoney)=="function" then ok,err=pcall(DepositGuildBankMoney,amount)
-        elseif C_Bank and C_Bank.DepositMoney and BT.Guild then ok,err=pcall(C_Bank.DepositMoney,BT.Guild,amount)
+        if type(DepositGuildBankMoney)=="function" then
+            ok,err=pcall(DepositGuildBankMoney,amount)
+        elseif C_Bank and C_Bank.DepositMoney and BT.Guild then
+            if C_Bank.CanDepositMoney then
+                local checked, allowed = pcall(C_Bank.CanDepositMoney, BT.Guild)
+                if not checked or not public(allowed) or allowed~=true then clearPending("guild deposit not allowed"); return end
+            end
+            ok,err=pcall(C_Bank.DepositMoney,BT.Guild,amount)
         else ok=false end
         if not ok then clearPending("deposit API refused/error"); return end
         checkPending(wallet())
@@ -489,11 +539,21 @@ end)
 -- Diagnostics and opt-in guild chat. No account or character identifiers in output.
 function A:OnDiagnosticCommand()
     local ver,build=GetBuildInfo()
-    say("GuildGoldTax 16.8 | WoW "..tostring(ver).." ("..tostring(build)..")")
+    say("GuildGoldTax 16.10 | WoW "..tostring(ver).." ("..tostring(build)..")")
     say("Ready="..tostring(not not available()).." | bank="..D.lastBank.." | opens="..D.opens.." | calls="..D.calls.." | moneyEvents="..D.moneyEvents)
     say("Hooks: legacy="..tostring(D.legacyHook).." modern="..tostring(D.modernHook).." | lastDelta="..D.lastDelta.." | payment="..D.lastPayment)
     say("Confirmed="..D.confirmed.." | unconfirmed="..D.unconfirmed.." | sent="..D.sent.." | received="..D.received.." | applied="..D.applied.." | refused="..D.refused.." | sendResult="..D.lastSend)
-    say("Restricted="..tostring(restricted()).." | queue="..#(self.outgoingQueue or {}).." | direct="..tostring(self.db.profile.direct).." | autopay="..tostring(self.db.profile.autopay))
+    say("RealmFlag="..tostring(flag("AreOutgoingAddonChatMessagesRestricted")).." | ChatLockdown="..tostring(flag("InChatMessagingLockdown")).." | combat="..tostring(InCombatLockdown()))
+    say("Attempts="..tostring(D.attempted or 0).." | block="..restrictionReason().." | queue="..#(self.outgoingQueue or {}))
+    say("direct="..tostring(self.db.profile.direct).." | autopay="..tostring(self.db.profile.autopay).." | announce="..tostring(not not self.db.profile.gt168Announce).." | logging="..tostring(self.db.profile.logging))
+    say("Announcement API="..tostring(D.announceResult or "not attempted"))
+    say("Prefix="..PREFIX.." | mailActive="..tostring(self:IsMailInteractionActive()).." | ignoreMail="..tostring(self.db.profile.ignoreMailIncome).." | incomeEvents="..D.incomeEvents.." | mailActiveEvents="..D.mailActiveEvents)
+    local registered = "unknown"
+    if C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered then
+        local ok, value = pcall(C_ChatInfo.IsAddonMessagePrefixRegistered, PREFIX)
+        if ok and public(value) then registered=tostring(value) end
+    end
+    say("Prefix registered="..registered.." | Commands: /ggtax sync | /ggtax diagnose | /ggtax debug")
 end
 function A:OnDebug168Command()
     self.db.profile.debug=not self.db.profile.debug
@@ -508,3 +568,13 @@ if GildenSteuerSettings and GildenSteuerSettings.AceConfig then
         get=function() return not not A.db.profile.gt168Announce end,
         set=function(_,value) A.db.profile.gt168Announce=value end}
 end
+
+-- Distinct commands/prefix: other guild-tax addons also use /gt.
+-- The core registers the new prefix before this compatibility layer loads.
+local loadedFrame=CreateFrame("Frame")
+loadedFrame:RegisterEvent("PLAYER_LOGIN")
+loadedFrame:SetScript("OnEvent",function(frame)
+    frame:UnregisterAllEvents()
+    say(tr("16.10 loaded. Commands: /ggtax or /guildgoldtax. Diagnostic: /ggtax diagnose.",
+        "16.10 geladen. Befehle: /ggtax oder /guildgoldtax. Diagnose: /ggtax diagnose."))
+end)
