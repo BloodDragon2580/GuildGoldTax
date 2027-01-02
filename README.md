@@ -18,12 +18,15 @@ Play as usual while GuildGoldTax handles the calculations in the background. Pay
 
 GuildGoldTax also includes an optional **Warband Auto Deposit** feature, allowing you to automatically transfer excess gold into your Warband Bank while maintaining a configurable gold reserve on each character.
 
+The integrated **Finance Dashboard** adds a shared, manually maintained guild ledger with income, expenses, booking history, reversals and guild-rank permissions.
+
 Most features can be accessed directly through the user interface without using chat commands.
 
 ### ✨ Features
 
 - 📊 **Automatic Guild Tax Calculation** – Automatically calculates a configurable percentage of your eligible gold income.
 - 🎚️ **Flexible Tax Rates** – Configure your personal guild tax rate from 0% to 100% in individual 1% increments.
+- 🎛️ **Tax Rate Slider** – Change your personal tax rate directly in the main window using the slider or its numeric input.
 - 💾 **Persistent Balance** – Outstanding contributions, payment history and pending mail payments remain saved between sessions.
 - 🏦 **Guild Bank Integration** – Pay outstanding guild contributions directly into the guild bank.
 - ⚡ **Automatic Payments** – Automatically pay outstanding contributions when opening the guild bank.
@@ -42,6 +45,15 @@ Most features can be accessed directly through the user interface without using 
 - 📅 **Guild Member Statistics** – View outstanding contributions, individual tax rates, recent monthly payments and total contributions.
 - 🧮 **Guild Contribution Total** – Displays the combined contributions of all known participating guild members.
 - 🔍 **Addon User Filter** – Optionally display only characters known to use GuildGoldTax.
+- ↕️ **Sortable Member List** – Sort character names, ranks, outstanding taxes, monthly contributions and total contributions in either direction.
+- 🪙 **Detailed Currency Display** – Gold, silver and copper amounts, with tooltips to view full values in compact table cells.
+- 📈 **Finance Dashboard** – View recorded income, expenses, net balance and known guild contributions in a dedicated window.
+- 📒 **Shared Guild Ledger** – Manually record and synchronize income and expenses separately for each guild.
+- 🧾 **Booking History & Reversals** – Track the booking character, date, amount and description. Correct entries with linked reversal bookings instead of deleting them.
+- 🔍 **Ledger Audit** – Check stored entries for inconsistencies and review recent reversals.
+- 👑 **Guild Rank Permissions** – The guild master determines which ranks may create and reverse entries; other participating members have read-only access.
+- 🔄 **Guild Finance Synchronization** – The guild master validates and distributes bookings and permissions.
+- 🗃️ **Local Archive** – View earlier local ledger entries, if available, without automatically adding them to the shared ledger.
 - 🔔 **Contribution Notifications** – Receive local chat notifications when new contributions from other guild members are synchronized.
 - 💬 **Guild Chat Announcements** – Optionally announce confirmed guild bank payments and mail payments.
 - 📥 **Bank Character Notifications** – Display the sender and amount of received guild tax mail.
@@ -69,7 +81,7 @@ Existing GuildGoldTax and GildenSteuer users can update normally while retaining
 1. Download the latest release.
 2. Extract the included `GildenSteuer` folder into:
 
-   `World of Warcraft/_retail_/Interface/AddOns/`
+    `World of Warcraft/_retail_/Interface/AddOns/`
 
 3. Restart World of Warcraft or enter `/reload`.
 4. Open **Options → AddOns → GuildGoldTax**.
@@ -99,7 +111,7 @@ GuildGoldTax provides an alternative payment method for guild members who cannot
 2. Enable **Mail Payments**.
 3. Enter the trusted bank character using the full character name and realm.
 
-   Example: `Guildbanker-Blackrock`
+    Example: `Guildbanker-Blackrock`
 
 4. Make sure the bank character is also using the latest compatible GuildGoldTax release and has mail payments configured.
 
@@ -168,21 +180,21 @@ GuildGoldTax can inform you about new contributions made by participating guild 
 
 **Example guild bank announcement:**
 
-> [GuildGoldTax] Contributed 250 Gold to the guild bank.
+> \[GuildGoldTax\] Contributed 250 Gold to the guild bank.
 
 #### Mail Payment Announcement Modes
 
 For mail payments, you can choose between three announcement modes:
 
-| Mode | Description |
+| Mode                     | Description                                                                   |
 |---|---|
 | Payer after confirmation | The paying character announces the contribution after receiving confirmation. |
-| Banker on receipt | The bank character announces the sender and received amount. |
-| Off for mail payments | No public announcements for mail payments. |
+| Banker on receipt        | The bank character announces the sender and received amount.                  |
+| Off for mail payments    | No public announcements for mail payments.                                    |
 
 **Example bank character announcement:**
 
-> [GuildGoldTax] Received guild tax by mail from Player-Realm: 250 Gold.
+> \[GuildGoldTax\] Received guild tax by mail from Player-Realm: 250 Gold.
 
 Public guild chat announcements are disabled by default and can be enabled in the addon settings.
 
@@ -207,6 +219,10 @@ Available information includes:
 Enable **Only GuildGoldTax Users** to hide characters without known addon status information.
 
 Previously synchronized offline characters remain visible. The combined contribution total is calculated independently of the visible filter.
+
+Click a column header to sort by character name, rank, outstanding tax, one of the three displayed months or total contributions. Click the same header again to reverse the sort order. Unknown values remain at the end rather than being treated as zero. Hover over a cell to view its full value.
+
+The tax rate slider above the member list lets you adjust your personal rate directly, in 1% steps. The regular addon settings remain available. Your changed rate is saved and shared with participating guild members.
 
 ### 🛒 Merchant Transaction Summary
 
@@ -244,6 +260,54 @@ Previously synchronized alternate character statistics remain available while th
 
 GuildGoldTax is a decentralized addon. Its statistics are not independently verified financial records, and it cannot guarantee protection against players modifying their own local addon data.
 
+### 💰 Finance Dashboard & Shared Guild Ledger
+
+Open GuildGoldTax using the minimap button and click **Finances** in the main window. The separate dashboard has a sidebar with the following sections:
+
+| Section | Function |
+|---|---|
+| Overview | Recorded income, expenses, net ledger balance and known guild contributions. |
+| Ledger | View booking history; authorized characters can record income, expenses and reversals. |
+| Audit | Local consistency checks, invalid entry count and the last five reversals. |
+| Permissions | The guild master grants or revokes booking and reversal rights for individual guild ranks. |
+| Local Archive | Read-only access to earlier local bookkeeping entries, if available. |
+
+#### Recording Income and Expenses
+
+1. Open **Finances → Ledger**.
+2. Enter a description, such as a guild material sale or a raid supply purchase (up to 70 UTF-8 bytes).
+3. Enter the amount using the gold, silver and copper fields.
+4. Click **Add income** or **Add expense**.
+5. Wait for the booking to be confirmed and synchronized. Do not submit the same booking again while it is pending.
+
+Each confirmed entry includes a unique sequential ID, timestamp, booking character, amount, description and transaction type.
+
+To correct a booking, select the entry and click the reversal button twice to confirm. The original entry remains visible, and a linked reversal offsets its amount. The same booking cannot be reversed twice through the normal interface.
+
+#### Permissions and Guild Ranks
+
+By default, only the guild master can create and reverse bookings. The guild master can grant additional ranks these rights using the checkboxes in **Finances → Permissions**.
+
+| Permission | Guild master | Authorized ranks | Other guild members |
+|---|:---:|:---:|:---:|
+| View finance overview and ledger | Yes | Yes | Yes |
+| View audit | Yes | Yes | Yes |
+| Record income and expenses | Yes | Yes | No |
+| Reverse bookings | Yes | Yes | No |
+| Manage rank permissions | Yes | No | No |
+
+Permissions refer to the current in-game guild ranks. All participating GuildGoldTax users in the guild can read the shared ledger; it is not a private officer-only ledger.
+
+#### Synchronization and Security
+
+The guild master is the central authority for the shared ledger. Authorized members send booking requests, which the guild master's addon validates against the guild roster and granted ranks before committing and distributing them. No manual approval of each valid booking is required.
+
+The guild master must be online with GuildGoldTax running, and the ledger and permissions must be synchronized, before other authorized ranks can submit bookings. If the guild master is offline, members can still read their last synchronized entries. Use **Sync now** in the dashboard to request an update.
+
+The ledger is stored separately for each guild. Older local bookings remain in the read-only local archive and are not automatically imported. If the guild master changes or conflicting ledger data is detected, the shared book becomes read-only; automatic leadership transfer is not currently supported.
+
+**Important:** The finance dashboard is a manual bookkeeping tool. It does not move gold, pay taxes or automatically book guild-bank or mail payments. The known contribution total is informational, not the actual guild bank balance. Record real income and expenses deliberately to avoid double counting. The ledger includes sender and rank checks, duplicate protection and consistency checks, but cannot provide cryptographic proof of actual payments or prevent a trusted guild master from manipulating their own local data.
+
 ### ⌨️ Chat Commands
 
 Most everyday features are available directly through the user interface. Chat commands are provided as an additional option and for troubleshooting.
@@ -260,8 +324,17 @@ Most everyday features are available directly through the user interface. Chat c
 | `/ggtax mailcollect <number> <subject>` | Collect and confirm a specific tax letter |
 | `/ggtax mailcancel` | Display information about cancelling a mail reservation |
 | `/ggtax mailcancel CONFIRM` | Explicitly cancel a pending mail reservation |
+| `/ggtax finance` | Open the finance overview |
+| `/ggtax dashboard` | Alias for the finance overview |
+| `/ggtax ledger` | Open the shared ledger |
+| `/ggtax ledger audit` | Open the ledger audit |
+| `/ggtax finance overview` | Open the finance overview |
+| `/ggtax finance ledger` | Open the ledger |
+| `/ggtax finance audit` | Open the audit |
+| `/ggtax finance rights` | Open guild rank permissions |
+| `/ggtax finance archive` | Open the read-only local archive |
 
-All commands are also available using `/guildgoldtax`.
+All commands are also available using `/guildgoldtax`. The `/ggtax dashboard` alias also accepts the same page names as `/ggtax finance`. The optional `income` and `expense` arguments for `finance`, `dashboard` or `ledger` only open the ledger; they do not create a booking. Use the buttons to record transactions.
 
 The previous `/gt` command has been replaced to prevent conflicts with other guild tax addons.
 
@@ -273,11 +346,11 @@ Configure how much gold your character should retain, and GuildGoldTax will atte
 
 **Example:**
 
-| | Amount |
-|---|---:|
-| Character gold | 150,000 Gold |
-| Configured reserve | 25,000 Gold |
-| Warband deposit | 125,000 Gold |
+|                    | Amount       |
+|---|---|
+| Character gold     | 150,000 Gold |
+| Configured reserve | 25,000 Gold  |
+| Warband deposit    | 125,000 Gold |
 
 This feature is optional and configurable individually for each character.
 
@@ -295,7 +368,7 @@ This feature is optional and configurable individually for each character.
 - 🇨🇳 Simplified Chinese
 - 🇹🇼 Traditional Chinese
 
-The addon interface, mailbox features, settings and contribution notifications are localized. Some technical diagnostic messages remain in English to make troubleshooting easier.
+The addon interface, mailbox features, finance dashboard, rank permissions, settings and contribution notifications are localized. Some technical diagnostic messages remain in English to make troubleshooting easier.
 
 ### ❓ Frequently Asked Questions
 
@@ -309,7 +382,7 @@ Yes. Automatic guild bank payments can be enabled or disabled at any time.
 
 **Can I configure my own tax rate?**
 
-Yes. You can configure your personal tax rate between 0% and 100% in 1% increments.
+Yes. You can configure your personal tax rate between 0% and 100% in 1% increments directly in the main window or in the addon settings.
 
 **Can voluntary guild bank deposits be tracked?**
 
@@ -355,6 +428,22 @@ Yes. Both options can be configured independently.
 
 Make sure all participating guild members are using compatible releases of GuildGoldTax. Synchronization is requested automatically after login and can also be requested manually using `/ggtax sync`.
 
+**Can every guild member edit the finance ledger?**
+
+No. Only the guild master and ranks explicitly granted booking rights can create or reverse entries. Other participating members have read-only access.
+
+**Can I book expenses while the guild master is offline?**
+
+No. Other authorized ranks need the guild master's addon online and synchronized. The last synchronized ledger remains readable.
+
+**Does the finance overview show the actual guild bank balance?**
+
+No. The net balance reflects manually recorded income and expenses. Known contributions are shown separately and are not automatically added to the ledger.
+
+**Can I delete an incorrect booking?**
+
+No. Authorized users can reverse an entry, retaining the original for traceability.
+
 **Does GuildGoldTax support WoW Classic?**
 
 GuildGoldTax is developed for modern Retail World of Warcraft. Classic versions are not officially supported unless explicitly listed as compatible.
@@ -369,7 +458,7 @@ Please include your addon version, World of Warcraft version, screenshots and th
 
 `/ggtax diagnose`
 
-Detailed reports help identify and resolve compatibility issues more efficiently.
+Detailed reports help identify and resolve compatibility issues more efficiently. The shared finance features have not yet been fully verified in live gameplay; feedback from guilds testing them is particularly welcome.
 
 ---
 
@@ -385,12 +474,15 @@ Während du ganz normal spielst, übernimmt GuildGoldTax die Berechnungen im Hin
 
 Zusätzlich verfügt GuildGoldTax über eine optionale **Kriegsmeuten-Autoeinzahlung**, mit der überschüssiges Gold automatisch in die Kriegsmeutenbank eingezahlt werden kann. Dabei bleibt eine individuell einstellbare Goldreserve auf deinem Charakter erhalten.
 
+Das integrierte **Finanz-Dashboard** ergänzt das Addon um eine gemeinsame, manuell geführte Gildenbuchhaltung mit Einnahmen, Ausgaben, Buchungshistorie, Stornierungen und rangbasierter Rechteverwaltung.
+
 Die meisten Funktionen lassen sich bequem über die Benutzeroberfläche bedienen, ohne dafür Chatbefehle verwenden zu müssen.
 
 ### ✨ Funktionen
 
 - 📊 **Automatische Gildensteuer** – Berechnet automatisch einen einstellbaren Prozentsatz deiner anrechenbaren Gold-Einnahmen.
 - 🎚️ **Flexible Steuersätze** – Individuell einstellbarer Steuersatz von 0 bis 100 % in einzelnen 1-%-Schritten.
+- 🎛️ **Steuersatz-Slider** – Den persönlichen Steuersatz direkt im Hauptfenster per Schieberegler oder Zahleneingabe ändern.
 - 💾 **Dauerhafte Speicherung** – Offene Beiträge, Zahlungshistorien und ausstehende Postzahlungen bleiben gespeichert.
 - 🏦 **Gildenbank-Integration** – Zahle deine offenen Gildenbeiträge direkt in die Gildenbank ein.
 - ⚡ **Automatische Zahlungen** – Offene Beiträge werden auf Wunsch beim Öffnen der Gildenbank automatisch eingezahlt.
@@ -409,6 +501,15 @@ Die meisten Funktionen lassen sich bequem über die Benutzeroberfläche bedienen
 - 📅 **Mitgliederstatistik** – Zeigt offene Beiträge, individuelle Steuersätze, monatliche Einzahlungen und Gesamtbeiträge.
 - 🧮 **Gesamtsumme der Gildenbeiträge** – Zeigt die bisher bekannten Beiträge aller teilnehmenden Gildenmitglieder zusammengefasst an.
 - 🔍 **Addon-Nutzer-Filter** – Optional nur Charaktere anzeigen, von denen GuildGoldTax-Nutzungsinformationen bekannt sind.
+- ↕️ **Sortierbare Mitgliederliste** – Charakternamen, Ränge, offene Steuern, Monatsbeiträge und Gesamtbeiträge auf- oder absteigend sortieren.
+- 🪙 **Detaillierte Währungsanzeige** – Gold, Silber und Kupfer mit Tooltips für vollständige Werte in schmalen Tabellenspalten.
+- 📈 **Finanz-Dashboard** – Erfasste Einnahmen, Ausgaben, Saldo und bekannte Gildenbeiträge in einem eigenen Fenster einsehen.
+- 📒 **Gemeinsame Gildenbuchhaltung** – Einnahmen und Ausgaben manuell erfassen und getrennt nach Gilden synchronisieren.
+- 🧾 **Buchungshistorie & Stornierungen** – Buchenden Charakter, Datum, Betrag und Verwendungszweck nachvollziehen. Fehlerhafte Buchungen durch verknüpfte Gegenbuchungen korrigieren, statt sie zu löschen.
+- 🔍 **Buchungsprüfung** – Gespeicherte Einträge auf Unstimmigkeiten prüfen und letzte Stornierungen ansehen.
+- 👑 **Rangbasierte Rechteverwaltung** – Der Gildenmeister legt fest, welche Ränge buchen und stornieren dürfen. Andere teilnehmende Mitglieder haben Lesezugriff.
+- 🔄 **Synchronisierung der Gildenfinanzen** – Der Gildenmeister prüft und verteilt Buchungen sowie Berechtigungen.
+- 🗃️ **Lokales Archiv** – Frühere lokale Buchungen, sofern vorhanden, einsehen, ohne sie automatisch in die gemeinsame Buchhaltung zu übernehmen.
 - 🔔 **Beitragsbenachrichtigungen** – Erhalte lokale Chat-Nachrichten über neu synchronisierte Beiträge anderer Gildenmitglieder.
 - 💬 **Gildenchat-Ankündigungen** – Erfolgreiche Gildenbank-Einzahlungen und bestätigte Postzahlungen optional im Gildenchat ankündigen.
 - 📥 **Bankchar-Benachrichtigungen** – Zeigt an, von welchem Charakter wie viel Steuer-Gold per Post eingegangen ist.
@@ -436,7 +537,7 @@ Bestehende GuildGoldTax- und GildenSteuer-Nutzer können das Addon aktualisieren
 1. Lade die aktuelle Version herunter.
 2. Entpacke den enthaltenen Ordner `GildenSteuer` nach:
 
-   `World of Warcraft/_retail_/Interface/AddOns/`
+    `World of Warcraft/_retail_/Interface/AddOns/`
 
 3. Starte World of Warcraft neu oder verwende `/reload`.
 4. Öffne **Optionen → AddOns → GuildGoldTax**.
@@ -466,7 +567,7 @@ GuildGoldTax bietet eine alternative Zahlungsmöglichkeit für Gildenmitglieder,
 2. Aktiviere **Postzahlungen**.
 3. Hinterlege den vertrauenswürdigen Bankcharakter deiner Gilde mit vollständigem Namen und Realm.
 
-   Beispiel: `Gildenbanker-Blackrock`
+    Beispiel: `Gildenbanker-Blackrock`
 
 4. Stelle sicher, dass auch der Bankchar GuildGoldTax in einer aktuellen kompatiblen Version verwendet und die Postzahlung entsprechend eingerichtet hat.
 
@@ -535,21 +636,21 @@ GuildGoldTax kann dich über neue Beiträge anderer teilnehmender Gildenmitglied
 
 **Beispiel einer Gildenbank-Ankündigung:**
 
-> [GuildGoldTax] 250 Gold in die Gildenbank eingezahlt.
+> \[GuildGoldTax\] 250 Gold in die Gildenbank eingezahlt.
 
 #### Ankündigungsmodi für Postzahlungen
 
 Für Postzahlungen stehen drei unterschiedliche Einstellungsmöglichkeiten zur Verfügung:
 
-| Einstellung | Beschreibung |
+| Einstellung             | Beschreibung                                                                  |
 |---|---|
 | Zahler nach Bestätigung | Der zahlende Charakter kündigt den Beitrag nach erfolgreicher Bestätigung an. |
-| Bankchar bei Golderhalt | Der Bankchar meldet den Absender und den erhaltenen Goldbetrag. |
-| Aus für Postzahlungen | Keine öffentlichen Ankündigungen für Postzahlungen. |
+| Bankchar bei Golderhalt | Der Bankchar meldet den Absender und den erhaltenen Goldbetrag.               |
+| Aus für Postzahlungen   | Keine öffentlichen Ankündigungen für Postzahlungen.                           |
 
 **Beispiel einer Nachricht des Bankchars:**
 
-> [GuildGoldTax] Steuerpost von Spieler-Realm erhalten: 250 Gold.
+> \[GuildGoldTax\] Steuerpost von Spieler-Realm erhalten: 250 Gold.
 
 Öffentliche Gildenchat-Nachrichten sind standardmäßig deaktiviert und können jederzeit in den Addon-Einstellungen aktiviert werden.
 
@@ -574,6 +675,10 @@ Angezeigt werden unter anderem:
 Mit der Option **Nur GuildGoldTax-Nutzer** können Charaktere ausgeblendet werden, von denen keine Addon-Statusinformationen bekannt sind.
 
 Bereits synchronisierte Offline-Charaktere bleiben weiterhin sichtbar. Die Gesamtsumme wird unabhängig vom ausgewählten Anzeigefilter berechnet.
+
+Klicke auf eine Spaltenüberschrift, um nach Charaktername, Rang, offenen Steuern, einem der drei angezeigten Monate oder Gesamtbeiträgen zu sortieren. Ein erneuter Klick kehrt die Sortierrichtung um. Unbekannte Werte stehen am Ende und werden nicht als null gewertet. Wenn du mit der Maus über eine Tabellenzelle fährst, kannst du den vollständigen Wert sehen.
+
+Über den Steuersatz-Slider oberhalb der Mitgliederliste kannst du deinen persönlichen Steuersatz direkt in 1-%-Schritten ändern. Die normalen Addon-Einstellungen bleiben ebenfalls verfügbar. Der geänderte Steuersatz wird gespeichert und mit teilnehmenden Gildenmitgliedern synchronisiert.
 
 ### 🛒 Händler-Zusammenfassung
 
@@ -613,6 +718,54 @@ Bereits synchronisierte Twink-Statistiken bleiben auch im Offline-Zustand verfü
 
 GuildGoldTax ist ein dezentrales Addon. Die Statistiken sind keine unabhängig verifizierten Zahlungsnachweise. Eine vollständige Absicherung gegen Spieler, die ihre eigenen lokalen Addon-Daten verändern, ist nicht möglich.
 
+### 💰 Finanz-Dashboard & gemeinsame Gildenbuchhaltung
+
+Öffne GuildGoldTax über den Minimap-Button und klicke im Hauptfenster auf **Finanzen**. Das separate Dashboard verfügt über eine Seitennavigation mit folgenden Bereichen:
+
+| Bereich | Funktion |
+|---|---|
+| Übersicht | Erfasste Einnahmen, Ausgaben, Buchhaltungssaldo und bekannte Gildenbeiträge. |
+| Buchungen | Buchungshistorie einsehen; berechtigte Charaktere können Einnahmen, Ausgaben und Stornierungen erfassen. |
+| Prüfung | Lokale Plausibilitätsprüfung, Anzahl ungültiger Einträge und die letzten fünf Stornierungen. |
+| Berechtigungen | Der Gildenmeister kann einzelnen Gildenrängen Buchungs- und Stornorechte erteilen oder entziehen. |
+| Lokales Archiv | Lesezugriff auf frühere lokale Buchungen, sofern vorhanden. |
+
+#### Einnahmen und Ausgaben erfassen
+
+1. Öffne **Finanzen → Buchungen**.
+2. Gib einen Verwendungszweck ein, z. B. Verkauf von Gildenmaterialien oder Kauf von Raid-Verbrauchsmaterial (maximal 70 UTF-8-Bytes).
+3. Trage den Betrag in die Felder für Gold, Silber und Kupfer ein.
+4. Klicke auf **Einnahme buchen** oder **Ausgabe buchen**.
+5. Warte, bis die Buchung bestätigt und synchronisiert wurde. Solange sie aussteht, solltest du dieselbe Buchung nicht erneut absenden.
+
+Jede bestätigte Buchung enthält eine eindeutige fortlaufende Nummer, Datum und Uhrzeit, den buchenden Charakter, den Betrag, den Verwendungszweck und die Buchungsart.
+
+Um einen Fehler zu korrigieren, wähle die Buchung aus und klicke zur Bestätigung zweimal auf den Stornieren-Button. Die ursprüngliche Buchung bleibt sichtbar und wird durch eine verknüpfte Gegenbuchung ausgeglichen. Über die normale Oberfläche kann dieselbe Buchung nicht zweimal storniert werden.
+
+#### Berechtigungen und Gildenränge
+
+Standardmäßig darf ausschließlich der Gildenmeister Buchungen erstellen und stornieren. Über die Checkboxen unter **Finanzen → Berechtigungen** kann er weiteren Gildenrängen diese Rechte erteilen.
+
+| Berechtigung | Gildenmeister | Freigegebene Ränge | Andere Gildenmitglieder |
+|---|:---:|:---:|:---:|
+| Finanzübersicht und Buchungshistorie ansehen | Ja | Ja | Ja |
+| Buchungsprüfung ansehen | Ja | Ja | Ja |
+| Einnahmen und Ausgaben erfassen | Ja | Ja | Nein |
+| Buchungen stornieren | Ja | Ja | Nein |
+| Rangberechtigungen verwalten | Ja | Nein | Nein |
+
+Die Berechtigungen beziehen sich auf die tatsächlichen Gildenränge in WoW. Alle teilnehmenden GuildGoldTax-Nutzer der Gilde haben Lesezugriff auf die gemeinsame Buchhaltung. Es handelt sich nicht um eine ausschließlich für Offiziere sichtbare Buchhaltung.
+
+#### Synchronisierung und Sicherheit
+
+Der Gildenmeister ist die zentrale Instanz der gemeinsamen Buchhaltung. Berechtigte Mitglieder senden Buchungsanfragen, die das Addon des Gildenmeisters anhand der Gildenliste und freigegebenen Ränge prüft, verbucht und verteilt. Gültige Buchungen müssen nicht einzeln manuell bestätigt werden.
+
+Der Gildenmeister muss mit aktiviertem GuildGoldTax online sein und die Buchhaltung sowie die Berechtigungen müssen synchronisiert sein, bevor andere berechtigte Ränge Buchungen erfassen können. Ist der Gildenmeister offline, können Mitglieder weiterhin ihre zuletzt synchronisierten Buchungen einsehen. Über **Jetzt synchronisieren** kann im Dashboard eine Aktualisierung angefordert werden.
+
+Die Buchhaltung wird getrennt nach Gilden gespeichert. Frühere lokale Buchungen bleiben im schreibgeschützten lokalen Archiv und werden nicht automatisch übernommen. Bei einem Gildenmeisterwechsel oder widersprüchlichen Buchungsdaten wird die gemeinsame Buchhaltung schreibgeschützt. Eine automatische Übergabe an einen neuen Gildenmeister wird derzeit nicht unterstützt.
+
+**Wichtig:** Das Finanz-Dashboard ist eine manuell geführte Buchhaltung. Es bewegt kein Gold, bezahlt keine Steuern und verbucht Gildenbank- oder Postzahlungen nicht automatisch. Die bekannten Gildenbeiträge sind eine separate Information und entsprechen nicht dem tatsächlichen Gildenbankkontostand. Einnahmen und Ausgaben sollten bewusst erfasst werden, um Doppelbuchungen zu vermeiden. Absender- und Rangprüfungen, Schutz vor doppelten Buchungen und Plausibilitätsprüfungen sind enthalten. Sie sind jedoch kein kryptografischer Zahlungsnachweis und können eine Manipulation lokaler Daten durch den vertrauenswürdigen Gildenmeister nicht vollständig verhindern.
+
 ### ⌨️ Chatbefehle
 
 Die meisten alltäglichen Funktionen lassen sich direkt über die Benutzeroberfläche bedienen. Chatbefehle stehen zusätzlich als Alternative und zur Fehlerdiagnose zur Verfügung.
@@ -629,8 +782,17 @@ Die meisten alltäglichen Funktionen lassen sich direkt über die Benutzeroberfl
 | `/ggtax mailcollect <Nummer> <Betreff>` | Bestimmten Steuerbrief abholen und bestätigen |
 | `/ggtax mailcancel` | Hinweise zum Abbrechen einer Postreservierung anzeigen |
 | `/ggtax mailcancel CONFIRM` | Ausstehende Postreservierung ausdrücklich abbrechen |
+| `/ggtax finance` | Finanzübersicht öffnen |
+| `/ggtax dashboard` | Alternativer Befehl für die Finanzübersicht |
+| `/ggtax ledger` | Gemeinsame Buchhaltung öffnen |
+| `/ggtax ledger audit` | Buchungsprüfung öffnen |
+| `/ggtax finance overview` | Finanzübersicht öffnen |
+| `/ggtax finance ledger` | Buchungen öffnen |
+| `/ggtax finance audit` | Buchungsprüfung öffnen |
+| `/ggtax finance rights` | Rangberechtigungen öffnen |
+| `/ggtax finance archive` | Schreibgeschütztes lokales Archiv öffnen |
 
-Alternativ können alle Befehle auch mit `/guildgoldtax` verwendet werden.
+Alternativ können alle Befehle auch mit `/guildgoldtax` verwendet werden. `/ggtax dashboard` akzeptiert dieselben Seitennamen wie `/ggtax finance`. Die optionalen Argumente `income` und `expense` bei `finance`, `dashboard` oder `ledger` öffnen lediglich die Buchungsansicht; sie erstellen keine Buchung. Zum Buchen werden die Buttons verwendet.
 
 Der bisherige Befehl `/gt` wurde ersetzt, um Konflikte mit anderen Gildensteuer-Addons zu vermeiden.
 
@@ -642,11 +804,11 @@ Lege fest, wie viel Gold dein Charakter behalten soll. Beim Öffnen der Kriegsme
 
 **Beispiel:**
 
-| | Betrag |
-|---|---:|
-| Charaktergold | 150.000 Gold |
-| Eingestellte Goldreserve | 25.000 Gold |
-| Kriegsmeuten-Einzahlung | 125.000 Gold |
+|                          | Betrag       |
+|---|---|
+| Charaktergold            | 150.000 Gold |
+| Eingestellte Goldreserve | 25.000 Gold  |
+| Kriegsmeuten-Einzahlung  | 125.000 Gold |
 
 Diese Funktion ist optional und für jeden Charakter individuell einstellbar.
 
@@ -664,7 +826,7 @@ Diese Funktion ist optional und für jeden Charakter individuell einstellbar.
 - 🇨🇳 Vereinfachtes Chinesisch
 - 🇹🇼 Traditionelles Chinesisch
 
-Die Benutzeroberfläche, Briefkasten-Funktionen, Einstellungen und Beitragsbenachrichtigungen sind mehrsprachig verfügbar. Einige technische Diagnosemeldungen bleiben zur einfacheren Fehleranalyse auf Englisch.
+Die Benutzeroberfläche, Briefkasten-Funktionen, das Finanz-Dashboard, die Rechteverwaltung, Einstellungen und Beitragsbenachrichtigungen sind mehrsprachig verfügbar. Einige technische Diagnosemeldungen bleiben zur einfacheren Fehleranalyse auf Englisch.
 
 ### ❓ Häufig gestellte Fragen
 
@@ -678,7 +840,7 @@ Ja. Automatische Gildenbank-Einzahlungen können jederzeit aktiviert oder deakti
 
 **Kann ich meinen eigenen Steuersatz einstellen?**
 
-Ja. Der persönliche Steuersatz lässt sich zwischen 0 und 100 % in einzelnen 1-%-Schritten einstellen.
+Ja. Der persönliche Steuersatz lässt sich zwischen 0 und 100 % in einzelnen 1-%-Schritten direkt im Hauptfenster oder in den Addon-Einstellungen einstellen.
 
 **Können freiwillige Einzahlungen erfasst werden?**
 
@@ -724,6 +886,22 @@ Ja. Beide Optionen können unabhängig voneinander eingestellt werden.
 
 Stelle sicher, dass alle teilnehmenden Gildenmitglieder eine aktuelle kompatible Version von GuildGoldTax verwenden. Die Synchronisierung erfolgt automatisch nach dem Login und kann zusätzlich mit `/ggtax sync` manuell angefordert werden.
 
+**Kann jedes Gildenmitglied die Buchhaltung bearbeiten?**
+
+Nein. Nur der Gildenmeister und ausdrücklich freigegebene Gildenränge dürfen buchen oder stornieren. Andere teilnehmende Mitglieder haben Lesezugriff.
+
+**Kann ich Ausgaben buchen, wenn der Gildenmeister offline ist?**
+
+Nein. Andere berechtigte Ränge benötigen das online verfügbare und synchronisierte Addon des Gildenmeisters. Die zuletzt synchronisierte Buchhaltung bleibt lesbar.
+
+**Zeigt die Finanzübersicht den tatsächlichen Gildenbankkontostand?**
+
+Nein. Der Saldo ergibt sich aus den manuell erfassten Einnahmen und Ausgaben. Bekannte Gildenbeiträge werden separat angezeigt und nicht automatisch verbucht.
+
+**Kann ich eine fehlerhafte Buchung löschen?**
+
+Nein. Berechtigte Nutzer können eine Buchung stornieren. Der ursprüngliche Eintrag bleibt zur Nachvollziehbarkeit erhalten.
+
 **Funktioniert GuildGoldTax mit WoW Classic?**
 
 GuildGoldTax wird für das moderne Retail World of Warcraft entwickelt. Classic-Versionen werden nur unterstützt, wenn sie ausdrücklich als kompatibel angegeben sind.
@@ -738,7 +916,7 @@ Gib bei Fehlermeldungen möglichst deine Addon-Version, die World-of-Warcraft-Ve
 
 `/ggtax diagnose`
 
-Ausführliche Fehlerberichte helfen dabei, Probleme schneller zu identifizieren und zu beheben.
+Ausführliche Fehlerberichte helfen dabei, Probleme schneller zu identifizieren und zu beheben. Die gemeinsame Finanzbuchhaltung wurde noch nicht vollständig im laufenden Spiel überprüft; Rückmeldungen von testenden Gilden sind daher besonders willkommen.
 
 ---
 
