@@ -194,7 +194,7 @@ GT_FIN_INCOME = "Income"
 GT_FIN_EXPENSE = "Expenses"
 GT_FIN_NET = "Net balance"
 GT_FIN_KNOWN = "Known guild contributions"
-GT_FIN_LOCAL_INFO = "This is a local, manually maintained ledger. Known lifetime contributions are shown separately and are not the guild bank balance. Record actual receipts and expenses yourself. No gold is moved and ledger entries are not synchronized."
+GT_FIN_LOCAL_INFO = "Shared manual ledger. The guild master validates and distributes entries. Known contributions are separate from the guild bank balance. No gold is moved. All addon users in the guild can read the ledger."
 GT_FIN_NOTE = "Description"
 GT_FIN_GOLD = "Gold"
 GT_FIN_SILVER = "Silver"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "Ledger limit reached or ledger unavailable."
 GT_FIN_AUDIT_ERROR = "Invalid ledger records detected. No new entries can be added."
 GT_FIN_AUDIT_STATUS = "Entries: %d / Invalid: %d"
 GT_FIN_AUDIT_INFO = "Local consistency check only, not proof of actual payments. The latest five reversals are shown below. Reversed entries remain in the ledger."
+
+GT_FIN_RIGHTS = "Permissions"
+
+GT_FIN_ARCHIVE = "Local archive"
+
+GT_FIN_RIGHTS_INFO = "Only the guild master can grant booking and reversal rights. Select the permitted ranks. Rank changes are checked against the guild roster."
+
+GT_FIN_ARCHIVE_INFO = "Old local entries, read-only. Not included in the shared ledger."
+
+GT_FIN_WAIT_ROSTER = "Waiting for guild roster and guild ID."
+
+GT_FIN_CONFLICT = "Ledger conflict or guild master changed. Read-only; keep a backup."
+
+GT_FIN_MASTER = "Guild master: full access."
+
+GT_FIN_WAIT_MASTER = "Waiting for the guild master to be online and synchronize. Cached entries are read-only."
+
+GT_FIN_SYNCING = "Synchronizing ledger; please wait."
+
+GT_FIN_PENDING = "Booking requested; waiting for guild master confirmation. Do not book again."
+
+GT_FIN_CAN_WRITE = "Your rank may book and reverse entries."
+
+GT_FIN_READ_ONLY = "Read-only: your rank has no booking permission."
+
+GT_FIN_NOTE_LIMIT = "Use a nonempty description of at most 70 UTF-8 bytes, without control characters or |."
+
+GT_FIN_REJECTED = "Booking rejected by the guild master. Check your rights and entry."
+
+GT_FIN_SYNC_NOW = "Sync now"

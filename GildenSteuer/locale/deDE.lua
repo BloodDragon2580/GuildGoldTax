@@ -187,7 +187,7 @@ GT_FIN_INCOME = "Einnahmen"
 GT_FIN_EXPENSE = "Ausgaben"
 GT_FIN_NET = "Saldo"
 GT_FIN_KNOWN = "Bekannte Gildenbeiträge"
-GT_FIN_LOCAL_INFO = "Dies ist eine lokale, manuell geführte Buchhaltung. Bekannte Gesamtbeiträge werden separat angezeigt und sind nicht der Kontostand der Gildenbank. Erfasse tatsächliche Einnahmen und Ausgaben selbst. Es wird kein Gold bewegt und Buchungen werden nicht synchronisiert."
+GT_FIN_LOCAL_INFO = "Gemeinsame, manuell geführte Buchhaltung. Der Gildenmeister bestätigt und verteilt Buchungen. Bekannte Beiträge sind nicht der Kontostand der Gildenbank. Es wird kein Gold bewegt. Alle Addon-Nutzer der Gilde können die Buchhaltung lesen."
 GT_FIN_NOTE = "Verwendungszweck"
 GT_FIN_GOLD = "Gold"
 GT_FIN_SILVER = "Silber"
@@ -205,3 +205,33 @@ GT_FIN_LIMIT = "Buchungslimit erreicht oder Buchhaltung nicht verfügbar."
 GT_FIN_AUDIT_ERROR = "Ungültige Buchungen gefunden. Neue Buchungen sind gesperrt."
 GT_FIN_AUDIT_STATUS = "Buchungen: %d / Ungültig: %d"
 GT_FIN_AUDIT_INFO = "Nur lokale Plausibilitätsprüfung, kein Zahlungsnachweis. Unten stehen die letzten fünf Stornos. Stornierte Buchungen bleiben erhalten."
+
+GT_FIN_RIGHTS = "Berechtigungen"
+
+GT_FIN_ARCHIVE = "Lokales Archiv"
+
+GT_FIN_RIGHTS_INFO = "Nur der Gildenmeister vergibt Buchungs- und Stornorechte. Wähle die erlaubten Ränge aus. Rangänderungen werden anhand der Gildenliste geprüft."
+
+GT_FIN_ARCHIVE_INFO = "Alte lokale Buchungen, nur lesbar. Nicht Teil der gemeinsamen Buchhaltung."
+
+GT_FIN_WAIT_ROSTER = "Warte auf Gildenliste und Gilden-ID."
+
+GT_FIN_CONFLICT = "Buchungskonflikt oder Gildenmeister gewechselt. Nur lesbar; Sicherung behalten."
+
+GT_FIN_MASTER = "Gildenmeister: Vollzugriff."
+
+GT_FIN_WAIT_MASTER = "Warte auf den Gildenmeister und die Synchronisierung. Gespeicherte Buchungen sind nur lesbar."
+
+GT_FIN_SYNCING = "Buchhaltung wird synchronisiert."
+
+GT_FIN_PENDING = "Buchung angefragt; warte auf Bestätigung des Gildenmeisters. Nicht erneut buchen."
+
+GT_FIN_CAN_WRITE = "Dein Rang darf buchen und stornieren."
+
+GT_FIN_READ_ONLY = "Nur lesen: Dein Rang hat keine Buchungsrechte."
+
+GT_FIN_NOTE_LIMIT = "Verwendungszweck mit maximal 70 UTF-8-Bytes eingeben, ohne Steuerzeichen oder |."
+
+GT_FIN_REJECTED = "Buchung vom Gildenmeister abgelehnt. Prüfe Rechte und Eingabe."
+
+GT_FIN_SYNC_NOW = "Jetzt synchronisieren"

@@ -194,7 +194,7 @@ GT_FIN_INCOME = "收入"
 GT_FIN_EXPENSE = "支出"
 GT_FIN_NET = "净余额"
 GT_FIN_KNOWN = "已知公会贡献"
-GT_FIN_LOCAL_INFO = "此账簿在本地手动维护。累计贡献单独显示，并非公会银行余额。请自行记录实际收支。不会转移金币，账目也不会同步。"
+GT_FIN_LOCAL_INFO = "共享手工账簿。公会会长验证并分发记录。累计贡献不等于公会银行余额。不转移金币。公会内所有插件用户均可查看。"
 GT_FIN_NOTE = "说明"
 GT_FIN_GOLD = "金"
 GT_FIN_SILVER = "银"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "已达账簿上限或账簿不可用。"
 GT_FIN_AUDIT_ERROR = "发现无效记录，禁止新增。"
 GT_FIN_AUDIT_STATUS = "记录：%d / 无效：%d"
 GT_FIN_AUDIT_INFO = "仅为本地一致性检查，并非付款凭证。下方显示最近五笔冲销。已冲销记录仍会保留。"
+
+GT_FIN_RIGHTS = "权限"
+
+GT_FIN_ARCHIVE = "本地档案"
+
+GT_FIN_RIGHTS_INFO = "仅公会会长可授予记账与冲销权限。选择允许的等级。依据公会名单验证等级。"
+
+GT_FIN_ARCHIVE_INFO = "旧本地记录只读，不计入共享账簿。"
+
+GT_FIN_WAIT_ROSTER = "等待公会名单和公会 ID。"
+
+GT_FIN_CONFLICT = "账簿冲突或会长变更。只读；请保留备份。"
+
+GT_FIN_MASTER = "公会会长：完全权限。"
+
+GT_FIN_WAIT_MASTER = "等待会长上线并同步。缓存只读。"
+
+GT_FIN_SYNCING = "正在同步账簿。"
+
+GT_FIN_PENDING = "已请求记账，等待会长确认。请勿重复记账。"
+
+GT_FIN_CAN_WRITE = "你的等级允许记账和冲销。"
+
+GT_FIN_READ_ONLY = "只读：你的等级没有记账权限。"
+
+GT_FIN_NOTE_LIMIT = "请输入不超过 70 个 UTF-8 字节的非空说明，不含控制字符或 |。"
+
+GT_FIN_REJECTED = "会长拒绝记账。请检查权限和输入。"
+
+GT_FIN_SYNC_NOW = "立即同步"

@@ -194,7 +194,7 @@ GT_FIN_INCOME = "Entrate"
 GT_FIN_EXPENSE = "Uscite"
 GT_FIN_NET = "Saldo netto"
 GT_FIN_KNOWN = "Contributi noti"
-GT_FIN_LOCAL_INFO = "Registro locale e manuale. I contributi cumulativi sono separati dal saldo della banca di gilda. Registra entrate e uscite effettive. Non viene spostato oro e le registrazioni non sono sincronizzate."
+GT_FIN_LOCAL_INFO = "Registro manuale condiviso. Il capogilda convalida e distribuisce le registrazioni. I contributi non sono il saldo bancario. Non viene spostato oro. Tutti gli utenti dell’addon nella gilda possono leggerlo."
 GT_FIN_NOTE = "Descrizione"
 GT_FIN_GOLD = "Oro"
 GT_FIN_SILVER = "Argento"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "Limite raggiunto o registro non disponibile."
 GT_FIN_AUDIT_ERROR = "Registrazioni non valide rilevate. Aggiunta bloccata."
 GT_FIN_AUDIT_STATUS = "Registrazioni: %d / Non valide: %d"
 GT_FIN_AUDIT_INFO = "Solo verifica locale, non prova del pagamento. Sono mostrati gli ultimi cinque storni. Le registrazioni stornate restano nel registro."
+
+GT_FIN_RIGHTS = "Permessi"
+
+GT_FIN_ARCHIVE = "Archivio locale"
+
+GT_FIN_RIGHTS_INFO = "Solo il capogilda concede diritti di registrazione e storno. Seleziona i gradi autorizzati. I gradi sono verificati nella lista della gilda."
+
+GT_FIN_ARCHIVE_INFO = "Vecchie registrazioni locali, in sola lettura. Escluse dal registro condiviso."
+
+GT_FIN_WAIT_ROSTER = "In attesa della lista e dell’ID della gilda."
+
+GT_FIN_CONFLICT = "Conflitto nel registro o cambio del capogilda. Sola lettura; conserva una copia."
+
+GT_FIN_MASTER = "Capogilda: accesso completo."
+
+GT_FIN_WAIT_MASTER = "In attesa del capogilda e della sincronizzazione. Cache in sola lettura."
+
+GT_FIN_SYNCING = "Sincronizzazione del registro."
+
+GT_FIN_PENDING = "Registrazione richiesta; in attesa di conferma. Non ripeterla."
+
+GT_FIN_CAN_WRITE = "Il tuo grado può registrare e stornare."
+
+GT_FIN_READ_ONLY = "Sola lettura: il tuo grado non può registrare."
+
+GT_FIN_NOTE_LIMIT = "Inserisci una causale non vuota di massimo 70 byte UTF-8, senza caratteri di controllo o |."
+
+GT_FIN_REJECTED = "Registrazione rifiutata dal capogilda. Controlla permessi e dati."
+
+GT_FIN_SYNC_NOW = "Sincronizza ora"

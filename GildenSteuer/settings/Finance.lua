@@ -1,5 +1,5 @@
--- Local guild bookkeeping. Never changes the tax balance, moves gold or sends
--- ledger data over addon communications. Existing contribution history is separate.
+-- Finance dashboard. FinanceSync.lua provides the authoritative shared ledger.
+-- Legacy local records remain accessible as an archive; no gold is moved.
 local A = GildenSteuer
 local F = {}
 A.Finance = F
@@ -12,14 +12,7 @@ local function clean(s)
     return (s:gsub("[%c|]", " "):match("^%s*(.-)%s*$"))
 end
 local function context()
-    if A.db and A.isReady and A.guildId and IsInGuild() then return A.guildId end
-end
-function F:GetBook(create)
-    if not context() then return end
-    local db=A:GetGuildDB()
-    if db.financeLedger==nil and create then db.financeLedger={entries={}} end
-    local book=db.financeLedger
-    if type(book)=="table" and type(book.entries)=="table" then return book end
+    if F.Scope then return F:Scope() end
 end
 function F:ParseAmount(g,s,c)
     local function part(x)
@@ -68,33 +61,6 @@ function F:Summarize(book)
         else errors=errors+1 end
     end
     return {income=income,expense=expense,net=income-expense,errors=errors,reversed=reversed,valid=valid,count=highest}
-end
-function F:Add(kind,amount,note,expectedGuild,reverseID)
-    if not expectedGuild or expectedGuild~=context() then return nil,GT_FIN_NOT_READY end
-    if not validAmount(amount) or (kind~="income" and kind~="expense") then return nil,GT_FIN_INVALID end
-    note=clean(note)
-    if note=="" or #note>480 then return nil,GT_FIN_INVALID end
-    local book=self:GetBook(true)
-    if not book then return nil,GT_FIN_LIMIT end
-    local summary=self:Summarize(book)
-    if summary.errors>0 then return nil,GT_FIN_AUDIT_ERROR end
-    if summary.count>=MAX_ROWS then return nil,GT_FIN_LIMIT end
-    if reverseID then
-        local e=summary.valid[reverseID]
-        if not e or e.reverses or summary.reversed[reverseID] or e.kind==kind or e.amount~=amount then
-            return nil,GT_FIN_INVALID
-        end
-    end
-    local id=summary.count+1
-    book.entries[id]={id=id,kind=kind,amount=amount,note=note,author=clean(A.playerFullName or A.playerName or "?"),timestamp=time(),reverses=reverseID}
-    return id
-end
-function F:Reverse(id,expectedGuild)
-    if not expectedGuild or expectedGuild~=context() then return nil,GT_FIN_NOT_READY end
-    local s=self:Summarize(self:GetBook())
-    local e=s.valid[id]
-    if not e or e.reverses or s.reversed[id] then return nil,GT_FIN_INVALID end
-    return self:Add(e.kind=="income" and "expense" or "income",e.amount,string.format(GT_FIN_REV_NOTE,id),expectedGuild,id)
 end
 -- Known lifetime contributions are a separate informational figure, not cash
 -- in the bank and not automatically booked. Count current roster only.
@@ -160,14 +126,14 @@ function F:Create()
     local close=CreateFrame("Button",nil,f,"UIPanelCloseButton"); close:SetPoint("TOPRIGHT",2,2)
     local side=CreateFrame("Frame",nil,f); side:SetPoint("TOPLEFT",10,-46); side:SetSize(144,444); backdrop(side,.12,.14,.18,1)
     self.nav={}
-    for i,item in ipairs({{"overview",GT_FIN_OVERVIEW},{"ledger",GT_FIN_LEDGER},{"audit",GT_FIN_AUDIT}}) do
+    for i,item in ipairs({{"overview",GT_FIN_OVERVIEW},{"ledger",GT_FIN_LEDGER},{"audit",GT_FIN_AUDIT},{"rights",GT_FIN_RIGHTS},{"archive",GT_FIN_ARCHIVE}}) do
         local page=item[1]
         self.nav[page]=button(side,item[2],4,-6-(i-1)*34,136,function() self:ShowPage(page) end)
     end
     self.guildLabel=label(f,"",166,-42,578,22,"GameFontNormal")
     self.notice=label(f,"",166,-453,578,39)
     self.pages={}
-    for _,name in ipairs({"overview","ledger","audit"}) do
+    for _,name in ipairs({"overview","ledger","audit","rights"}) do
         local p=CreateFrame("Frame",nil,f); p:SetPoint("TOPLEFT",166,-69); p:SetSize(582,375); p:Hide(); self.pages[name]=p
     end
     local p=self.pages.overview
@@ -180,9 +146,11 @@ function F:Create()
     end
     label(p,GT_FIN_LOCAL_INFO,0,-193,565,92)
     button(p,GT_FIN_LEDGER,0,-298,180,function() self:ShowPage("ledger") end)
+    button(p,GT_FIN_SYNC_NOW,190,-298,200,function() self:RequestSync(); self:Refresh() end)
     p=self.pages.ledger
     label(p,GT_FIN_NOTE,0,0,568,22,"GameFontNormal")
-    self.note=edit(p,6,-23,558,120)
+    self.note=edit(p,6,-23,558,70)
+    if self.note.SetMaxBytes then self.note:SetMaxBytes(70) end
     label(p,GT_FIN_GOLD,0,-52,100,20); label(p,GT_FIN_SILVER,112,-52,94,20); label(p,GT_FIN_COPPER,215,-52,94,20)
     self.g=edit(p,6,-74,96,7); self.s=edit(p,118,-74,82,2); self.c=edit(p,221,-74,82,2)
     self.addIncome=button(p,GT_FIN_ADD_INCOME,319,-72,124,function() self:Submit("income") end)
@@ -201,20 +169,33 @@ function F:Create()
         if not self.selected then return end
         if self.armed~=self.selected then self.armed=self.selected; self:Refresh(); return end
         local id,err=self:Reverse(self.selected,self.guild); self.armed=nil; self.selected=nil
-        self:Refresh(id and GT_FIN_SAVED or err)
+        self:Refresh(err or (id and GT_FIN_SAVED))
     end)
     p=self.pages.audit
     self.auditStatus=label(p,"",0,0,568,70,"GameFontNormal")
     label(p,GT_FIN_AUDIT_INFO,0,-78,568,85)
     self.auditRows={}
     for i=1,5 do self.auditRows[i]=label(p,"",0,-170-(i-1)*32,568,32) end
+    p=self.pages.rights
+    label(p,GT_FIN_RIGHTS_INFO,0,0,565,65)
+    self.rankChecks={}
+    for i=1,9 do
+        local index=i
+        local cb=CreateFrame("CheckButton",nil,p,"UICheckButtonTemplate")
+        cb:SetPoint("TOPLEFT",0,-65-(i-1)*32); cb:SetSize(28,28)
+        cb.caption=label(p,"",33,-65-(i-1)*32,530,28)
+        cb:SetScript("OnClick",function(c)
+            if not self:SetGrant(index,not not c:GetChecked()) then self:Refresh(GT_FIN_READ_ONLY) else self:Refresh() end
+        end)
+        self.rankChecks[i]=cb
+    end
     f:SetScript("OnShow",function() fit(); self:Refresh() end)
     f:SetScript("OnHide",function() self.armed=nil; self.selected=nil end)
     local timer=0
     f:SetScript("OnUpdate",function(_,dt)
         timer=timer+dt; if timer<2 then return end; timer=0
         if context()~=self.guild then f:Hide(); return end
-        if self.page=="overview" then self:Refresh() end
+        self:Refresh()
     end)
     if UISpecialFrames then table.insert(UISpecialFrames,"GuildGoldTaxFinanceFrame") end
 end
@@ -224,7 +205,7 @@ function F:Submit(kind)
         for _,e in ipairs({self.note,self.g,self.s,self.c}) do e:SetText(""); e:ClearFocus() end
         self.offset=0; self.selected=nil; self.armed=nil
     end
-    self:Refresh(id and GT_FIN_SAVED or err)
+    self:Refresh(err or (id and GT_FIN_SAVED))
 end
 local function rowText(e,s)
     local kind=e.kind=="income" and GT_FIN_INCOME or GT_FIN_EXPENSE
@@ -233,10 +214,14 @@ local function rowText(e,s)
 end
 function F:Refresh(message)
     if not self.frame or not self.guild or context()~=self.guild then return end
-    local s=self:Summarize(self:GetBook())
-    self.guildLabel:SetText(clean(A.guildName or self.guild))
+    local archive=self.page=="archive"
+    local book=archive and self:GetArchive() or (not archive and self:GetBook())
+    local s=self:Summarize(book)
+    local can,master,access=self:Access()
+    if archive then can=false end
+    self.guildLabel:SetText(clean(A.guildName or self.guild)..(archive and (" - "..GT_FIN_ARCHIVE) or ""))
     local total,count=self:KnownContributions()
-    for i,v in ipairs({money(s.income),money(s.expense),money(s.net),total and money(total).." ("..count..")" or "-"}) do self.summary[i]:SetText(v) end
+    for i,v in ipairs({book and money(s.income) or "-",book and money(s.expense) or "-",book and money(s.net) or "-",total and money(total).." ("..count..")" or "-"}) do self.summary[i]:SetText(v) end
     self.offset=math.min(self.offset or 0,math.max(0,math.floor((s.count-1)/7)*7))
     for i,b in ipairs(self.ledgerRows) do
         local idx=s.count-self.offset-i+1
@@ -248,9 +233,18 @@ function F:Refresh(message)
     self.pageText:SetText(string.format("%d / %d",math.floor(self.offset/7)+1,math.max(1,math.ceil(s.count/7))))
     self.prev:SetEnabled(self.offset>0); self.next:SetEnabled(self.offset+7<s.count)
     local e=s.valid[self.selected or 0]
-    self.reverse:SetEnabled(s.errors==0 and e~=nil and not e.reverses and not s.reversed[e.id])
+    self.reverse:SetEnabled(can and s.errors==0 and e~=nil and not e.reverses and not s.reversed[e.id])
     self.reverse:SetText(self.armed and GT_FIN_CONFIRM_REVERSE or GT_FIN_REVERSE)
-    self.addIncome:SetEnabled(s.errors==0 and s.count<MAX_ROWS); self.addExpense:SetEnabled(s.errors==0 and s.count<MAX_ROWS)
+    self.addIncome:SetEnabled(can and s.errors==0 and s.count<MAX_ROWS); self.addExpense:SetEnabled(can and s.errors==0 and s.count<MAX_ROWS)
+    for _,field in ipairs({self.note,self.g,self.s,self.c}) do if can then field:Enable() else field:Disable() end end
+    if self.page=="rights" then
+        local ranks=self:RankOptions()
+        for i,cb in ipairs(self.rankChecks) do
+            local rank=ranks[i]
+            cb:SetShown(master and rank~=nil); cb.caption:SetShown(master and rank~=nil)
+            if master and rank then cb:SetChecked(rank.enabled); cb.caption:SetText(rank.name) end
+        end
+    end
     self.auditStatus:SetText(string.format(GT_FIN_AUDIT_STATUS,s.count,s.errors))
     local j=1
     for i=s.count,1,-1 do
@@ -258,7 +252,9 @@ function F:Refresh(message)
         if a and a.reverses and j<=#self.auditRows then self.auditRows[j]:SetText(rowText(a,s)); j=j+1 end
     end
     for i=j,#self.auditRows do self.auditRows[i]:SetText("") end
-    self.notice:SetText(message or (s.errors>0 and GT_FIN_AUDIT_ERROR or ""))
+    if message then self.lastNotice=message; self.noticeUntil=GetTime()+8 end
+    local notice=self.noticeUntil and GetTime()<self.noticeUntil and self.lastNotice
+    self.notice:SetText(archive and (GT_FIN_ARCHIVE_INFO.." "..GT_FIN_NET..": "..money(s.net)) or (notice or (s.errors>0 and GT_FIN_AUDIT_ERROR or access or "")))
 end
 function F:ShowPage(page)
     if not context() then A:Print(GT_FIN_NOT_READY); return end
@@ -267,8 +263,9 @@ function F:ShowPage(page)
         self.guild=context(); self.offset=0
         for _,e in ipairs({self.note,self.g,self.s,self.c}) do e:SetText("") end
     end
-    self.selected=nil; self.armed=nil; self.page=self.pages[page] and page or "overview"
-    for k,p in pairs(self.pages) do p:SetShown(k==self.page); self.nav[k]:SetEnabled(k~=self.page) end
+    self.selected=nil; self.armed=nil; self.page=(self.pages[page] or page=="archive") and page or "overview"; self.offset=0; self.lastNotice=nil; self.noticeUntil=nil
+    for k,p in pairs(self.pages) do p:SetShown(k==self.page or (k=="ledger" and self.page=="archive")) end
+    for k,b in pairs(self.nav) do b:SetEnabled(k~=self.page) end
     self.frame:Show(); self:Refresh()
 end
 function A:OnFinanceCommand(page)

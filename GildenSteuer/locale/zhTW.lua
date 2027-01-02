@@ -194,7 +194,7 @@ GT_FIN_INCOME = "收入"
 GT_FIN_EXPENSE = "支出"
 GT_FIN_NET = "淨餘額"
 GT_FIN_KNOWN = "已知公會貢獻"
-GT_FIN_LOCAL_INFO = "此帳簿在本機手動維護。累計貢獻另行顯示，並非公會銀行餘額。請自行記錄實際收支。不會轉移金幣，帳目也不會同步。"
+GT_FIN_LOCAL_INFO = "共享手動帳簿。公會會長驗證並分發記錄。累計貢獻不等於公會銀行餘額。不移動金幣。公會內所有插件使用者均可查看。"
 GT_FIN_NOTE = "說明"
 GT_FIN_GOLD = "金"
 GT_FIN_SILVER = "銀"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "已達帳簿上限或帳簿無法使用。"
 GT_FIN_AUDIT_ERROR = "發現無效記錄，禁止新增。"
 GT_FIN_AUDIT_STATUS = "記錄：%d / 無效：%d"
 GT_FIN_AUDIT_INFO = "僅為本機一致性檢查，並非付款憑證。下方顯示最近五筆沖銷。已沖銷記錄仍會保留。"
+
+GT_FIN_RIGHTS = "權限"
+
+GT_FIN_ARCHIVE = "本機封存"
+
+GT_FIN_RIGHTS_INFO = "僅公會會長可授予記帳與沖銷權限。選擇允許的階級。依據公會名單驗證階級。"
+
+GT_FIN_ARCHIVE_INFO = "舊本機記錄唯讀，不計入共享帳簿。"
+
+GT_FIN_WAIT_ROSTER = "等待公會名單與公會 ID。"
+
+GT_FIN_CONFLICT = "帳簿衝突或會長變更。唯讀；請保留備份。"
+
+GT_FIN_MASTER = "公會會長：完整權限。"
+
+GT_FIN_WAIT_MASTER = "等待會長上線並同步。快取唯讀。"
+
+GT_FIN_SYNCING = "正在同步帳簿。"
+
+GT_FIN_PENDING = "已請求記帳，等待會長確認。請勿重複記帳。"
+
+GT_FIN_CAN_WRITE = "你的階級可以記帳及沖銷。"
+
+GT_FIN_READ_ONLY = "唯讀：你的階級沒有記帳權限。"
+
+GT_FIN_NOTE_LIMIT = "請輸入不超過 70 個 UTF-8 位元組的非空說明，不含控制字元或 |。"
+
+GT_FIN_REJECTED = "會長拒絕記帳。請檢查權限及輸入。"
+
+GT_FIN_SYNC_NOW = "立即同步"

@@ -194,7 +194,7 @@ GT_FIN_INCOME = "수입"
 GT_FIN_EXPENSE = "지출"
 GT_FIN_NET = "잔액"
 GT_FIN_KNOWN = "알려진 길드 기여금"
-GT_FIN_LOCAL_INFO = "이 장부는 로컬에서 수동으로 관리됩니다. 누적 기여금은 별도로 표시되며 길드 은행 잔액이 아닙니다. 실제 수입과 지출을 기록하세요. 골드는 이동하지 않으며 장부는 동기화되지 않습니다."
+GT_FIN_LOCAL_INFO = "공유 수동 장부입니다. 길드장이 기록을 검증하고 배포합니다. 누적 기여금은 길드 은행 잔액이 아닙니다. 골드는 이동하지 않습니다. 길드 내 애드온 사용자는 장부를 읽을 수 있습니다."
 GT_FIN_NOTE = "설명"
 GT_FIN_GOLD = "골드"
 GT_FIN_SILVER = "실버"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "장부 한도에 도달했거나 사용할 수 없습니다."
 GT_FIN_AUDIT_ERROR = "잘못된 기록이 발견되어 추가가 차단되었습니다."
 GT_FIN_AUDIT_STATUS = "기록: %d / 오류: %d"
 GT_FIN_AUDIT_INFO = "로컬 검사일 뿐 결제 증빙이 아닙니다. 최근 취소 5건을 표시합니다. 취소된 기록도 유지됩니다."
+
+GT_FIN_RIGHTS = "권한"
+
+GT_FIN_ARCHIVE = "로컬 보관함"
+
+GT_FIN_RIGHTS_INFO = "길드장만 기록 및 취소 권한을 부여할 수 있습니다. 허용할 등급을 선택하세요. 길드 명단으로 등급을 확인합니다."
+
+GT_FIN_ARCHIVE_INFO = "기존 로컬 기록은 읽기 전용이며 공유 장부에 포함되지 않습니다."
+
+GT_FIN_WAIT_ROSTER = "길드 명단 및 ID를 기다리는 중입니다."
+
+GT_FIN_CONFLICT = "장부 충돌 또는 길드장 변경. 읽기 전용이며 백업을 보관하세요."
+
+GT_FIN_MASTER = "길드장: 전체 권한."
+
+GT_FIN_WAIT_MASTER = "길드장 접속 및 동기화 대기 중. 캐시는 읽기 전용입니다."
+
+GT_FIN_SYNCING = "장부를 동기화하는 중입니다."
+
+GT_FIN_PENDING = "기록 요청됨. 길드장 확인을 기다리세요. 다시 기록하지 마세요."
+
+GT_FIN_CAN_WRITE = "현재 등급은 기록 및 취소가 가능합니다."
+
+GT_FIN_READ_ONLY = "읽기 전용: 현재 등급에 기록 권한이 없습니다."
+
+GT_FIN_NOTE_LIMIT = "제어 문자나 | 없이 UTF-8 70바이트 이내의 설명을 입력하세요."
+
+GT_FIN_REJECTED = "길드장이 기록을 거부했습니다. 권한과 입력을 확인하세요."
+
+GT_FIN_SYNC_NOW = "지금 동기화"

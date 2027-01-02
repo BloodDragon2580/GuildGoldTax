@@ -194,7 +194,7 @@ GT_FIN_INCOME = "Receitas"
 GT_FIN_EXPENSE = "Despesas"
 GT_FIN_NET = "Saldo líquido"
 GT_FIN_KNOWN = "Contribuições conhecidas"
-GT_FIN_LOCAL_INFO = "Este registro é local e manual. As contribuições acumuladas são separadas do saldo do banco da guilda. Registre receitas e despesas reais. Nenhum ouro é movido e os lançamentos não são sincronizados."
+GT_FIN_LOCAL_INFO = "Registro manual compartilhado. O mestre da guilda valida e distribui lançamentos. Contribuições não são o saldo bancário. Nenhum ouro é movimentado. Todos os usuários do addon na guilda podem ler."
 GT_FIN_NOTE = "Descrição"
 GT_FIN_GOLD = "Ouro"
 GT_FIN_SILVER = "Prata"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "Limite atingido ou registro indisponível."
 GT_FIN_AUDIT_ERROR = "Lançamentos inválidos encontrados. Adição bloqueada."
 GT_FIN_AUDIT_STATUS = "Lançamentos: %d / Inválidos: %d"
 GT_FIN_AUDIT_INFO = "Verificação local, não é prova de pagamento. Os cinco últimos estornos são exibidos. Lançamentos estornados permanecem no registro."
+
+GT_FIN_RIGHTS = "Permissões"
+
+GT_FIN_ARCHIVE = "Arquivo local"
+
+GT_FIN_RIGHTS_INFO = "Somente o mestre da guilda concede direitos de lançamento e estorno. Selecione os cargos autorizados. Os cargos são verificados na lista da guilda."
+
+GT_FIN_ARCHIVE_INFO = "Lançamentos locais antigos, somente leitura. Fora do registro compartilhado."
+
+GT_FIN_WAIT_ROSTER = "Aguardando a lista e o ID da guilda."
+
+GT_FIN_CONFLICT = "Conflito no registro ou troca de mestre. Somente leitura; mantenha uma cópia."
+
+GT_FIN_MASTER = "Mestre da guilda: acesso total."
+
+GT_FIN_WAIT_MASTER = "Aguardando o mestre e a sincronização. Cache somente leitura."
+
+GT_FIN_SYNCING = "Sincronizando o registro."
+
+GT_FIN_PENDING = "Lançamento solicitado; aguardando confirmação do mestre. Não repita."
+
+GT_FIN_CAN_WRITE = "Seu cargo pode lançar e estornar."
+
+GT_FIN_READ_ONLY = "Somente leitura: seu cargo não pode lançar."
+
+GT_FIN_NOTE_LIMIT = "Informe um motivo não vazio de até 70 bytes UTF-8, sem caracteres de controle ou |."
+
+GT_FIN_REJECTED = "Lançamento recusado pelo mestre. Confira permissões e dados."
+
+GT_FIN_SYNC_NOW = "Sincronizar agora"

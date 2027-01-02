@@ -194,7 +194,7 @@ GT_FIN_INCOME = "Recettes"
 GT_FIN_EXPENSE = "Dépenses"
 GT_FIN_NET = "Solde net"
 GT_FIN_KNOWN = "Contributions connues"
-GT_FIN_LOCAL_INFO = "Ce registre est local et manuel. Les contributions cumulées sont séparées du solde bancaire de guilde. Saisissez les recettes et dépenses réelles. Aucun or ne bouge et les écritures ne sont pas synchronisées."
+GT_FIN_LOCAL_INFO = "Registre manuel partagé. Le maître de guilde valide et diffuse les écritures. Les contributions sont distinctes du solde bancaire. Aucun or ne bouge. Tous les utilisateurs de la guilde peuvent lire le registre."
 GT_FIN_NOTE = "Description"
 GT_FIN_GOLD = "Or"
 GT_FIN_SILVER = "Argent"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "Limite atteinte ou registre indisponible."
 GT_FIN_AUDIT_ERROR = "Écritures invalides détectées. Ajout bloqué."
 GT_FIN_AUDIT_STATUS = "Écritures : %d / Invalides : %d"
 GT_FIN_AUDIT_INFO = "Contrôle local uniquement, pas de preuve de paiement. Les cinq dernières annulations sont affichées. Les écritures annulées restent enregistrées."
+
+GT_FIN_RIGHTS = "Autorisations"
+
+GT_FIN_ARCHIVE = "Archives locales"
+
+GT_FIN_RIGHTS_INFO = "Seul le maître de guilde accorde les droits de saisie et d’annulation. Sélectionnez les rangs autorisés. Les rangs sont vérifiés dans la liste de guilde."
+
+GT_FIN_ARCHIVE_INFO = "Anciennes écritures locales, en lecture seule. Hors du registre partagé."
+
+GT_FIN_WAIT_ROSTER = "En attente de la liste et de l’identifiant de guilde."
+
+GT_FIN_CONFLICT = "Conflit de registre ou changement de maître. Lecture seule ; conservez une sauvegarde."
+
+GT_FIN_MASTER = "Maître de guilde : accès complet."
+
+GT_FIN_WAIT_MASTER = "En attente du maître de guilde et de la synchronisation. Cache en lecture seule."
+
+GT_FIN_SYNCING = "Synchronisation du registre."
+
+GT_FIN_PENDING = "Écriture demandée ; confirmation du maître en attente. Ne pas ressaisir."
+
+GT_FIN_CAN_WRITE = "Votre rang peut saisir et annuler des écritures."
+
+GT_FIN_READ_ONLY = "Lecture seule : votre rang ne peut pas saisir."
+
+GT_FIN_NOTE_LIMIT = "Saisissez un motif non vide de 70 octets UTF-8 maximum, sans caractères de contrôle ni |."
+
+GT_FIN_REJECTED = "Écriture refusée par le maître. Vérifiez vos droits et la saisie."
+
+GT_FIN_SYNC_NOW = "Synchroniser"

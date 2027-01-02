@@ -194,7 +194,7 @@ GT_FIN_INCOME = "Ingresos"
 GT_FIN_EXPENSE = "Gastos"
 GT_FIN_NET = "Saldo neto"
 GT_FIN_KNOWN = "Contribuciones conocidas"
-GT_FIN_LOCAL_INFO = "Este registro es local y manual. Las contribuciones acumuladas se muestran aparte y no son el saldo del banco de hermandad. Registra los ingresos y gastos reales. No se mueve oro ni se sincronizan los apuntes."
+GT_FIN_LOCAL_INFO = "Registro manual compartido. El maestro de hermandad valida y distribuye los apuntes. Las contribuciones no son el saldo bancario. No se mueve oro. Todos los usuarios del addon de la hermandad pueden leerlo."
 GT_FIN_NOTE = "Descripción"
 GT_FIN_GOLD = "Oro"
 GT_FIN_SILVER = "Plata"
@@ -212,3 +212,33 @@ GT_FIN_LIMIT = "Límite alcanzado o registro no disponible."
 GT_FIN_AUDIT_ERROR = "Hay apuntes inválidos. No se pueden añadir más."
 GT_FIN_AUDIT_STATUS = "Apuntes: %d / Inválidos: %d"
 GT_FIN_AUDIT_INFO = "Solo comprobación local, no prueba de pago. Se muestran las cinco últimas anulaciones. Los apuntes anulados se conservan."
+
+GT_FIN_RIGHTS = "Permisos"
+
+GT_FIN_ARCHIVE = "Archivo local"
+
+GT_FIN_RIGHTS_INFO = "Solo el maestro de hermandad concede permisos de registro y anulación. Selecciona los rangos autorizados. Se comprueban los rangos en la lista de miembros."
+
+GT_FIN_ARCHIVE_INFO = "Apuntes locales anteriores, solo lectura. No forman parte del registro compartido."
+
+GT_FIN_WAIT_ROSTER = "Esperando la lista y el identificador de hermandad."
+
+GT_FIN_CONFLICT = "Conflicto de registro o cambio de maestro. Solo lectura; conserva una copia."
+
+GT_FIN_MASTER = "Maestro de hermandad: acceso completo."
+
+GT_FIN_WAIT_MASTER = "Esperando al maestro y la sincronización. Caché de solo lectura."
+
+GT_FIN_SYNCING = "Sincronizando el registro."
+
+GT_FIN_PENDING = "Apunte solicitado; esperando confirmación del maestro. No lo repitas."
+
+GT_FIN_CAN_WRITE = "Tu rango puede registrar y anular apuntes."
+
+GT_FIN_READ_ONLY = "Solo lectura: tu rango no tiene permisos de registro."
+
+GT_FIN_NOTE_LIMIT = "Introduce un motivo no vacío de hasta 70 bytes UTF-8, sin caracteres de control ni |."
+
+GT_FIN_REJECTED = "Apunte rechazado por el maestro. Revisa permisos y datos."
+
+GT_FIN_SYNC_NOW = "Sincronizar ahora"

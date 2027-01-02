@@ -1,10 +1,10 @@
--- GuildGoldTax 17.8 - Midnight compatibility layer.
+-- GuildGoldTax 17.9 - Midnight compatibility layer.
 -- Loaded after the original core, settings and GUI. No SavedVariables reset.
 local A = GildenSteuer
 if not A or A._midnight171 then return end
 A._midnight171 = true
 local PREFIX = "GuildGoldTax"
-local VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("GildenSteuer", "Version")) or "18.2"
+local VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("GildenSteuer", "Version")) or "17.9"
 local INTERACTION = Enum and Enum.PlayerInteractionType or {}
 local GUILD = INTERACTION.GuildBanker or 10
 local BANK = INTERACTION.Banker or 8
@@ -250,7 +250,7 @@ function A.QueueIteration()
 end
 function A:OnSyncCommand()
     if not available() then self:PrintNotReady(); say("GuildGoldTax " .. VERSION .. ": /ggtax diagnose"); return end
-    scopeQueue(); self:NotifyStatus(); requestAll(); if self.MailPump then self:MailPump() end; nextOwn=clock()+120; nextMissing=clock()+30; nextRequest=clock()+300; pump()
+    scopeQueue(); self:NotifyStatus(); requestAll(); if self.MailPump then self:MailPump() end; if self.Finance and self.Finance.RequestSync then self.Finance:RequestSync() end; nextOwn=clock()+120; nextMissing=clock()+30; nextRequest=clock()+300; pump()
     if restricted() then
         say(GT_SYNC_BLOCKED)
     else
@@ -274,6 +274,10 @@ function A:OnCommReceived(prefix,message,channel,sender)
         if v=="" then return end
         data[#data+1]=v
         if #data>13 then return end
+    end
+    if data[1]=="F" then
+        if self.Finance and self.Finance.Receive then self.Finance:Receive(data,fromFull) end
+        return
     end
     if data[1]=="M" or data[1]=="R" then
         if self.MailReceive then self:MailReceive(data,fromFull) end
@@ -1271,6 +1275,7 @@ function A:OnDiagnosticCommand()
     say("Announcement API="..tostring(D.announceResult or "not attempted"))
     say("Owner rejected="..tostring(D.ownerRejected or 0).." | Offline relay=disabled")
     if self.MailDiagnostics then self:MailDiagnostics() end
+    if self.Finance and self.Finance.Diagnostics then self.Finance:Diagnostics() end
     say("Prefix="..PREFIX.." | mailActive="..tostring(self:IsMailInteractionActive()).." | ignoreMail="..tostring(self.db.profile.ignoreMailIncome).." | incomeEvents="..D.incomeEvents.." | mailActiveEvents="..D.mailActiveEvents)
     local registered = "unknown"
     if C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered then
