@@ -1,4 +1,4 @@
--- GuildGoldTax 17.5 - Midnight compatibility layer.
+-- GuildGoldTax 17.6 - Midnight compatibility layer.
 -- Loaded after the original core, settings and GUI. No SavedVariables reset.
 local A = GildenSteuer
 if not A or A._midnight171 then return end
@@ -27,7 +27,7 @@ local function available() return A.db and A.isReady and A.guildId and A.playerN
 local function say(s) A:Print(s) end
 local D = {mailActiveEvents=0, incomeEvents=0, opens=0, calls=0, moneyEvents=0, confirmed=0, unconfirmed=0,
     sent=0, received=0, applied=0, refused=0, lastSend="-", lastBank="-", lastDelta="-", lastPayment="-"}
-local function log(s) if A.db then A:Debug("17.5: " .. s) end end
+local function log(s) if A.db then A:Debug("17.6: " .. s) end end
 local function refresh()
     if A.GUI then
         A.GUI.updated = nil
@@ -248,7 +248,7 @@ function A.QueueIteration()
     pump()
 end
 function A:OnSyncCommand()
-    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.5: /ggtax diagnose"); return end
+    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.6: /ggtax diagnose"); return end
     scopeQueue(); self:NotifyStatus(); requestAll(); if self.MailPump then self:MailPump() end; nextOwn=clock()+120; nextMissing=clock()+30; nextRequest=clock()+300; pump()
     if restricted() then
         say(GT_SYNC_BLOCKED)
@@ -348,17 +348,21 @@ local function moneyText(amount)
     local g=math.floor(amount/10000); local s=math.floor(amount/100)%100; local c=amount%100
     return ("%dg %02ds %02dc"):format(g,s,c)
 end
+local function sendGuildAnnouncement(message)
+    if not A.db.profile.gt168Announce or restricted() then return end
+    local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+    if send then
+        local ok,result=pcall(send,message,"GUILD")
+        D.announceResult=ok and public(result) and tostring(result) or "error/restricted"
+        if not ok then log("Guild chat announcement refused") end
+    end
+end
 local function announce(amount,viaMail)
     local message=viaMail and string.format(GT_ANNOUNCE_MAIL, moneyText(amount)) or
         string.format(GT_ANNOUNCE_BANK, moneyText(amount))
     if A.db.profile.logging then say(message) end
-    if A.db.profile.gt168Announce and not restricted() then
-        local send=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
-        if send then
-            local ok,result=pcall(send,message,"GUILD")
-            D.announceResult=ok and public(result) and tostring(result) or "error/restricted"
-            if not ok then log("Guild chat announcement refused") end
-        end
+    if not viaMail or (A.db.profile.mailAnnouncementMode or "payer")=="payer" then
+        sendGuildAnnouncement(message)
     end
 end
 local function confirm(p)
@@ -830,6 +834,10 @@ local function saveReceipt(m,r,manual)
     D.mailCollected=(D.mailCollected or 0)+1
     queueReceipt(r)
     say((manual and GT_MAIL_RECOVERY_DONE or GT_MAIL_COLLECTED)..r.payer.." | "..amountText(r.amount))
+    -- Only a newly recorded receipt can announce; repeated requests never do.
+    if A.db.profile.mailAnnouncementMode=="banker" then
+        sendGuildAnnouncement(string.format(GT_MAIL_BANKER_ANNOUNCE, r.payer, moneyText(r.amount)))
+    end
     return true
 end
 local function finishMailTake(p)
@@ -1252,7 +1260,7 @@ end
 -- Diagnostics and opt-in guild chat. No account or character identifiers in output.
 function A:OnDiagnosticCommand()
     local ver,build=GetBuildInfo()
-    say("GuildGoldTax 17.5 | WoW "..tostring(ver).." ("..tostring(build)..")")
+    say("GuildGoldTax 17.6 | WoW "..tostring(ver).." ("..tostring(build)..")")
     say("Ready="..tostring(not not available()).." | bank="..D.lastBank.." | opens="..D.opens.." | calls="..D.calls.." | moneyEvents="..D.moneyEvents)
     say("Hooks: legacy="..tostring(D.legacyHook).." modern="..tostring(D.modernHook).." | lastDelta="..D.lastDelta.." | payment="..D.lastPayment)
     say("Confirmed="..D.confirmed.." | unconfirmed="..D.unconfirmed.." | sent="..D.sent.." | received="..D.received.." | applied="..D.applied.." | refused="..D.refused.." | sendResult="..D.lastSend)
@@ -1282,6 +1290,12 @@ if GildenSteuerSettings and GildenSteuerSettings.AceConfig then
         desc=GT_ANNOUNCE_DESC,
         get=function() return not not A.db.profile.gt168Announce end,
         set=function(_,value) A.db.profile.gt168Announce=value end}
+    GildenSteuerSettings.AceConfig.args.mailAnnouncementMode={type="select",order=204,width="full",descStyle="inline",
+        name=GT_MAIL_ANNOUNCE_MODE, desc=GT_MAIL_ANNOUNCE_MODE_DESC,
+        values={payer=GT_MAIL_ANNOUNCE_PAYER,banker=GT_MAIL_ANNOUNCE_BANKER,off=GT_MAIL_ANNOUNCE_OFF},
+        sorting={"payer","banker","off"},
+        get=function() return A.db.profile.mailAnnouncementMode or "payer" end,
+        set=function(_,value) if value=="payer" or value=="banker" or value=="off" then A.db.profile.mailAnnouncementMode=value end end}
 end
 
 -- Distinct commands/prefix: other guild-tax addons also use /gt.
@@ -1295,5 +1309,5 @@ loadedFrame:SetScript("OnEvent",function(frame,event)
         return
     end
     frame:UnregisterEvent("PLAYER_LOGIN")
-    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.5")))
+    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.6")))
 end)

@@ -171,3 +171,16 @@ GT_MAIL_RECOVERY_BUTTON = "Registrar pago recibido"
 GT_MAIL_RECOVERY_CONFIRM = "Confirmar recepción real"
 GT_MAIL_RECOVERY_DONE = "Correo fiscal recibido, confirmado manualmente: "
 GT_MAIL_RECOVERY_PAYMENT_DONE = "Pago confirmado. Puedes realizar otro pago."
+
+
+-- Contribution overview and announcement preferences
+GT_LOGIN_DEBT = "Impuestos pendientes: %s"
+GT_MERCHANT_SUMMARY = "Visita al vendedor: %s recibidos (impuesto %s)."
+GT_GUI_GUILD_TOTAL = "Contribuciones totales (miembros conocidos): %s"
+GT_GUI_ADDON_ONLY = "Solo usuarios de GuildGoldTax"
+GT_MAIL_ANNOUNCE_MODE = "Aviso de pagos por correo en la hermandad"
+GT_MAIL_ANNOUNCE_MODE_DESC = "Activa los avisos de hermandad. Usa el mismo modo en todos los participantes para evitar duplicados. Los pagos al banco no cambian."
+GT_MAIL_ANNOUNCE_PAYER = "Pagador tras la confirmación"
+GT_MAIL_ANNOUNCE_BANKER = "Banquero al recibir el oro"
+GT_MAIL_ANNOUNCE_OFF = "Desactivado para pagos por correo"
+GT_MAIL_BANKER_ANNOUNCE = "[GuildGoldTax] Impuesto recibido por correo de %s: %s."

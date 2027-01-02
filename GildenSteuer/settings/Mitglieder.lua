@@ -1,4 +1,4 @@
-local Type, Version = "Mitglieder", 1
+local Type, Version = "Mitglieder", 2
 local AceGUI = LibStub and LibStub("AceGUI-3.0", true)
 if not AceGUI or (AceGUI:GetWidgetVersion(Type) or 0) >= Version then return end
 
@@ -47,10 +47,10 @@ end
 
 local function PrepareData(self)
 	local prepared = {}
-	local onlineOnly = self.onlineOnly
+	local addonOnly = self.addonUsersOnly
 
 	for i, v in ipairs(self.data) do
-		if not onlineOnly or v.online then
+		if not addonOnly or v.addonUser then
 			prepared[#prepared + 1] = v
 		end
 	end
@@ -106,8 +106,12 @@ local methods = {
 		self:RefreshRows()
 	end,
 
-	["SetOnlineOnly"] = function(self, onlineOnly)
-		self.onlineOnly = onlineOnly
+	["SetAddonUsersOnly"] = function(self, addonOnly)
+		self.addonUsersOnly = not not addonOnly
+		if self.scroll then
+			if FauxScrollFrame_SetOffset then FauxScrollFrame_SetOffset(self.scroll, 0) else self.scroll.offset = 0 end
+			if self.scrollBar then self.scrollBar:SetValue(0) end
+		end
 		self:RefreshRows()
 	end,
 
@@ -128,7 +132,7 @@ local methods = {
 		local offset = FauxScrollFrame_GetOffset(self.scroll)
 
 		for i=1, self.numRows do
-			if i > #data then
+			if not data[i+offset] then
 				self.rows[i]:Hide()
 			else
 				self.rows[i]:Show()
@@ -143,7 +147,7 @@ local methods = {
 					self.rows[i].cols[6].textString:SetText("")
 					self.rows[i].cols[7].textString:SetText("")
 				else
-					local tax = MoneyString(rowData.tax) .. " (" .. rowData.rate * 100 .. "%)"
+					local tax = MoneyString(rowData.tax) .. " (" .. math.floor((tonumber(rowData.rate) or 0) * 100 + 0.5) .. "%)"
 					self.rows[i].cols[3].textString:SetText(tax)
 					self.rows[i].cols[4].textString:SetText(MoneyString(rowData.months[1]))
 					self.rows[i].cols[5].textString:SetText(MoneyString(rowData.months[2]))
@@ -203,7 +207,7 @@ local function Constructor()
 		thumbHeight = 50,
 		rows = {},
 		data = {},
-		onlineOnly = true
+		addonUsersOnly = false
 	}
 
 	widget.headerLine = CreateRow(widget, frame)

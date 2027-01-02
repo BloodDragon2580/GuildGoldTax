@@ -171,3 +171,16 @@ GT_MAIL_RECOVERY_BUTTON = "Записать полученный платёж"
 GT_MAIL_RECOVERY_CONFIRM = "Подтвердить получение"
 GT_MAIL_RECOVERY_DONE = "Налоговое письмо получено, подтверждено вручную: "
 GT_MAIL_RECOVERY_PAYMENT_DONE = "Платёж подтверждён. Можно отправить новый платёж."
+
+
+-- Contribution overview and announcement preferences
+GT_LOGIN_DEBT = "Текущий долг по налогу: %s"
+GT_MERCHANT_SUMMARY = "Посещение торговца: получено %s (налог %s)."
+GT_GUI_GUILD_TOTAL = "Всего взносов (известные участники гильдии): %s"
+GT_GUI_ADDON_ONLY = "Только пользователи GuildGoldTax"
+GT_MAIL_ANNOUNCE_MODE = "Объявление о почтовом платеже в чате гильдии"
+GT_MAIL_ANNOUNCE_MODE_DESC = "Включите объявления в чате гильдии. Используйте один режим у всех участников, чтобы избежать дублей. Платежи в банк не меняются."
+GT_MAIL_ANNOUNCE_PAYER = "Плательщик после подтверждения"
+GT_MAIL_ANNOUNCE_BANKER = "Банкир при получении"
+GT_MAIL_ANNOUNCE_OFF = "Отключено для почтовых платежей"
+GT_MAIL_BANKER_ANNOUNCE = "[GuildGoldTax] Налог получен по почте от %s: %s."

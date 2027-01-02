@@ -283,7 +283,7 @@ end
 -- GUI-Erstellung (ersetzt AceGUI-Frame)
 -- =========================
 function GUI:Create()
-  if self and self.frame and self.frame:IsShown() then return end
+  if self and self.frame then return end
 
   self = self or GUI
   self.frame = CreateModernContainer()
@@ -300,8 +300,16 @@ function GUI:Create()
   self.table = AceGUI:Create("Mitglieder")
   self.table.frame:SetParent(self._contentGroup.frame) -- wichtig fürs Hide
   self.table:SetPoint("TOPLEFT", self._contentGroup.frame, "TOPLEFT", 0, 0)
-  self.table:SetPoint("BOTTOMRIGHT", self._contentGroup.frame, "BOTTOMRIGHT", 0, 28)
-  self.table:SetOnlineOnly(GildenSteuer.db.profile.onlineOnly)
+  self.table:SetPoint("BOTTOMRIGHT", self._contentGroup.frame, "BOTTOMRIGHT", 0, 56)
+  self.table:SetAddonUsersOnly(GildenSteuer.db.profile.addonUsersOnly)
+
+  -- A fixed summary is independent of the scroll position and member filter.
+  self.totalText = self._contentGroup.frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  self.totalText:SetPoint("BOTTOMLEFT", self._contentGroup.frame, "BOTTOMLEFT", 4, 29)
+  self.totalText:SetPoint("BOTTOMRIGHT", self._contentGroup.frame, "BOTTOMRIGHT", -4, 29)
+  self.totalText:SetHeight(24)
+  self.totalText:SetJustifyH("LEFT")
+  self.totalText:SetText(string.format(GT_GUI_GUILD_TOTAL, "-"))
 
   -- Filter/Checkbox-Leiste unten
   self.filterGroup = AceGUI:Create("SimpleGroup")
@@ -312,11 +320,12 @@ function GUI:Create()
   self.filterGroup.frame:SetPoint("BOTTOMRIGHT", self._contentGroup.frame, "BOTTOMRIGHT", 0, 0)
   self.filterGroup.frame:SetHeight(24)
 
-  self.onlineCheckBox = AceGUI:Create("CheckBox")
-  self.onlineCheckBox:SetLabel(GT_GUI_ONLINE_ONLY)
-  self.onlineCheckBox:SetValue(GildenSteuer.db.profile.onlineOnly)
-  self.onlineCheckBox:SetCallback("OnValueChanged", GUI.OnOnlineValueChanged)
-  self.filterGroup:AddChild(self.onlineCheckBox)
+  self.addonCheckBox = AceGUI:Create("CheckBox")
+  self.addonCheckBox:SetLabel(GT_GUI_ADDON_ONLY)
+  self.addonCheckBox:SetFullWidth(true)
+  self.addonCheckBox:SetValue(GildenSteuer.db.profile.addonUsersOnly)
+  self.addonCheckBox:SetCallback("OnValueChanged", GUI.OnAddonOnlyChanged)
+  self.filterGroup:AddChild(self.addonCheckBox)
 
   self:UpdatePayedStatus()
 end
@@ -345,14 +354,11 @@ function GUI:IsShown()
 end
 
 -- Callback (widget,event,value), arbeitet mit GUI
-function GUI.OnOnlineValueChanged(widget, event, value)
-  GildenSteuer.db.profile.onlineOnly = not not value
-  if GUI.table and GUI.table.SetOnlineOnly then
-    GUI.table:SetOnlineOnly(GildenSteuer.db.profile.onlineOnly)
-  end
-  if GUI.RefreshTable then
-    GUI:RefreshTable()
-  end
+function GUI.OnAddonOnlyChanged(widget, event, value)
+  GildenSteuer.db.profile.addonUsersOnly = not not value
+  if GUI.table then GUI.table:SetAddonUsersOnly(GildenSteuer.db.profile.addonUsersOnly) end
+  GUI.updated = nil
+  if GUI.RefreshTable then GUI:RefreshTable() end
 end
 
 function GUI:UpdatePayedStatus()
@@ -375,7 +381,7 @@ function GUI:UpdatePayedStatus()
     self.status = GT_GUI_ALL_PAYED or "Alles bezahlt"
   end
 
-  local info = safe_fmt(GT_GUI_GENERAL_INFO, rate * 100, guild)
+  local info = safe_fmt(GT_GUI_GENERAL_INFO, math.floor(rate * 100 + 0.5), guild)
   if info ~= "" then
     self.status = (self.status or "-") .. info
   end
@@ -396,24 +402,15 @@ function GUI:RefreshTable()
   local statusDB = GildenSteuer:GetStatusDB()
   local historyDB = GildenSteuer:GetHistoryDB()
 
+  local rows, total, known, counted = {}, 0, 0, {}
   for index = 1, GildenSteuer.numberMembers do
     -- Klasseninfos mit abholen
     local fullName, rank, rankIndex, level, classLoc, zone, note, officernote, online,
           status, classFileName, achievementPoints, achievementRank, isMobile,
           canSoR, rep, guid = GetGuildRosterInfo(index)
 
-    local r
-    for i, row in pairs(self.data) do
-      if row.fullNameRaw == fullName or row.fullName == fullName then
-        r = row
-        break
-      end
-    end
-
-    if r == nil then
-      r = {}
-      table.insert(self.data, r)
-    end
+    local r = {}
+    rows[#rows+1] = r
 
     r.fullNameRaw   = fullName
     r.rank          = rank
@@ -426,6 +423,9 @@ function GUI:RefreshTable()
 
     -- Daten aus Status/History
     local userStatus = statusDB[shortName]
+    if shortName == GildenSteuer.playerName then
+      userStatus = GildenSteuer:GetStatus(shortName)
+    end
     if userStatus ~= nil then
       r.timestamp = userStatus.timestamp
       r.version   = userStatus.version
@@ -449,6 +449,13 @@ function GUI:RefreshTable()
       r.total = userHistory.total
     end
 
+    r.addonUser = type(r.version)=="string" and r.version~=""
+    if r.addonUser and not counted[shortName] then
+      counted[shortName] = true
+      known = known + 1
+      if type(r.total)=="number" and r.total>=0 then total=total+r.total end
+    end
+
     -- Name in Klassenfarbe (für alle)
     local hex = GetClassHexByFile(classFileName)
     local label = Ambiguate(fullName, "guild") or fullName or ""
@@ -457,13 +464,10 @@ function GUI:RefreshTable()
     r.updated = now
   end
 
-  -- Alte Zeilen entfernen
-  for i, row in pairs(self.data) do
-    if row.updated ~= now then
-      table.remove(self.data, i)
-    end
+  self.data = rows
+  if self.totalText then
+    self.totalText:SetText(string.format(GT_GUI_GUILD_TOTAL, known>0 and GildenSteuer:FormatMoney(total) or "-"))
   end
-
   self.updated = now
   if self.table then
     self.table:SetData(self.data)

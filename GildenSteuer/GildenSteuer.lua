@@ -1,4 +1,4 @@
-local VERSION = "17.5"
+local VERSION = "17.6"
 local DEVELOPMENT = false
 local SLASH_COMMAND = "guildgoldtax"
 local MESSAGE_PREFIX = "GuildGoldTax"
@@ -14,6 +14,8 @@ local DEFAULTS = {
     debug = false,
     verbose = false,
     logging = true,
+    addonUsersOnly = false,
+    mailAnnouncementMode = "payer",
     autopay = true,
     direct = true,
     ignoreMailIncome = false,
@@ -279,7 +281,9 @@ function GildenSteuer:FormatMoney(amount, color)
 end
 
 function GildenSteuer:PrintGeneralInfo()
-	self:Printf(GT_CHAT_GENERAL_INFO, 100 * self.db.char.rate, self.guildName, self.guildRealm)
+	local rate = math.floor((tonumber(self.db.char.rate) or 0) * 100 + 0.5)
+	local info = string.format(GT_CHAT_GENERAL_INFO, rate, self.guildName, self.guildRealm)
+	self:Print(info .. " " .. string.format(GT_LOGIN_DEBT, self:FormatMoney(math.max(0, self:GetTax()))))
 end
 
 function GildenSteuer:PrintTax()
@@ -295,10 +299,34 @@ function GildenSteuer:PrintTax()
 	self:Print(message)
 end
 
+-- Aggregate chat output only; the tax ledger still records every income event.
+function GildenSteuer:FlushMerchantSummary()
+    local batch = self._merchantSummary
+    self._merchantSummary = nil
+    if batch and batch.income > 0 and self.db.profile.logging then
+        self:Printf(GT_MERCHANT_SUMMARY, self:FormatMoney(batch.income), self:FormatMoney(batch.tax))
+    end
+end
+
 function GildenSteuer:PrintTransaction(income, tax)
-	if self.db.profile.logging then
-		self:Printf(GT_CHAT_TRANSACTION, self:FormatMoney(income), self:FormatMoney(tax))
-	end
+    if not self.db.profile.logging then return end
+    local batch = self._merchantSummary
+    if batch and batch.guild == self.guildId and not self.isTradeOpened and not self:IsMailInteractionActive() then
+        batch.income = batch.income + income
+        batch.tax = batch.tax + tax
+        return
+    end
+    self:Printf(GT_CHAT_TRANSACTION, self:FormatMoney(income), self:FormatMoney(tax))
+end
+
+function GildenSteuer:CalculateIncomeTax(income)
+    local rate = tonumber(self.db.char.rate) or 0
+    -- Whole percentage rates avoid floating-point rounding below exact copper.
+    local percent = math.floor(rate * 100 + 0.5)
+    if math.abs(rate - percent / 100) < 0.000000001 then
+        return math.floor(income / 100) * percent + math.floor((income % 100) * percent / 100)
+    end
+    return math.floor(income * rate)
 end
 
 function GildenSteuer:PrintPayingTax(tax)
@@ -903,6 +931,7 @@ function GildenSteuer:HandleAddonHyperlink(link)
 end
 
 function GildenSteuer:PLAYER_ENTERING_WORLD( ... )
+    self:FlushMerchantSummary()
     self.GUI:Create()
 
     self:UpdatePlayerName()
@@ -1048,11 +1077,14 @@ function GildenSteuer:LOOT_OPENED()
 end
 
 function GildenSteuer:MERCHANT_SHOW()
+    self:FlushMerchantSummary()
+    self._merchantSummary = {guild=self.guildId, income=0, tax=0}
     -- NEU: Setze eine lange Kulanzfrist (60 Sekunden), um die gesamte Händlersitzung abzudecken.
     self:SetNormalIncomeWindow(60.0) 
 end
 
 function GildenSteuer:MERCHANT_CLOSED()
+    self:FlushMerchantSummary()
     self:Debug("Merchant closed. Resetting Normal Income window flag.")
     self.isNormalIncomeWindow = false
 end
@@ -1100,7 +1132,7 @@ function GildenSteuer:PLAYER_MONEY(...)
                 return
             else
                 self:Debug("Trade income detected and ignoreTradeIncome=false -> tax WILL apply (forcing normal taxation)")
-                local taxAmount = math.floor(delta * (self.db.char.rate or 0))
+                local taxAmount = self:CalculateIncomeTax(delta)
                 self:AccrueTax(delta, taxAmount)
                 self:NotifyStatus(self.playerName)
                 self:UpdatePlayerMoney(newPlayerMoney)
@@ -1140,7 +1172,7 @@ function GildenSteuer:PLAYER_MONEY(...)
             self:Debug("Detected special transaction (Bank or MailIgnored) -> skipping tax for delta " .. tostring(delta))
         else
             self:Debug("Treating as normal income -> accruing tax for delta " .. tostring(delta))
-            local taxAmount = math.floor(delta * (self.db.char.rate or 0))
+            local taxAmount = self:CalculateIncomeTax(delta)
             self:AccrueTax(delta, taxAmount)
             self:NotifyStatus(self.playerName)
         end

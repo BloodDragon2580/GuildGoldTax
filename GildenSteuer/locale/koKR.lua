@@ -171,3 +171,16 @@ GT_MAIL_RECOVERY_BUTTON = "받은 납부 기록"
 GT_MAIL_RECOVERY_CONFIRM = "실제 수령 확인"
 GT_MAIL_RECOVERY_DONE = "수령한 세금 우편 수동 확인: "
 GT_MAIL_RECOVERY_PAYMENT_DONE = "납부가 확인되었습니다. 새 납부가 가능합니다."
+
+
+-- Contribution overview and announcement preferences
+GT_LOGIN_DEBT = "현재 미납 세금: %s"
+GT_MERCHANT_SUMMARY = "상인 방문: %s 획득 (세금 %s)."
+GT_GUI_GUILD_TOTAL = "총 기여금 (확인된 길드원): %s"
+GT_GUI_ADDON_ONLY = "GuildGoldTax 사용자만"
+GT_MAIL_ANNOUNCE_MODE = "우편 납부 길드 채팅 알림"
+GT_MAIL_ANNOUNCE_MODE_DESC = "길드 채팅 알림을 활성화하세요. 중복을 방지하려면 모든 참여자가 같은 모드를 사용하세요. 길드 은행 납부는 변경되지 않습니다."
+GT_MAIL_ANNOUNCE_PAYER = "납부자: 확인 후"
+GT_MAIL_ANNOUNCE_BANKER = "은행 캐릭터: 수령 시"
+GT_MAIL_ANNOUNCE_OFF = "우편 납부 알림 끄기"
+GT_MAIL_BANKER_ANNOUNCE = "[GuildGoldTax] %s 님의 우편 세금 수령: %s."

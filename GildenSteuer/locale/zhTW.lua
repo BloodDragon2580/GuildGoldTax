@@ -1,7 +1,7 @@
 if GetLocale() ~= "zhTW" then return end
 
 GT_CHAT_ALL_PAYED = "全部繳清，感謝！"
-GT_CHAT_GENERAL_INFO = "將向公會 |cffffff00%s|r@|cffffff00%s|r 繳納 |cffffff00%i%%|r 的稅金。"
+GT_CHAT_GENERAL_INFO = "稅率為 |cffffff00%i%%|r，繳納給公會 |cffffff00%s|r@|cffffff00%s|r。"
 GT_CHAT_NOT_READY = "插件尚未準備好，請稍後再試。"
 GT_CHAT_NOTHING_TO_PAY = "無需繳納任何稅金。"
 GT_CHAT_OPEN_BANK = "請打開公會銀行！"
@@ -171,3 +171,16 @@ GT_MAIL_RECOVERY_BUTTON = "補記已收到的付款"
 GT_MAIL_RECOVERY_CONFIRM = "確認實際收款"
 GT_MAIL_RECOVERY_DONE = "已收到的稅款郵件已手動確認："
 GT_MAIL_RECOVERY_PAYMENT_DONE = "付款已確認，可以再次付款。"
+
+
+-- Contribution overview and announcement preferences
+GT_LOGIN_DEBT = "目前未繳稅款：%s"
+GT_MERCHANT_SUMMARY = "商人交易期間獲得 %s（稅款 %s）。"
+GT_GUI_GUILD_TOTAL = "總貢獻（所有已知公會成員）：%s"
+GT_GUI_ADDON_ONLY = "僅顯示 GuildGoldTax 使用者"
+GT_MAIL_ANNOUNCE_MODE = "郵寄繳稅公會聊天公告"
+GT_MAIL_ANNOUNCE_MODE_DESC = "需啟用公會聊天公告。所有參與者請選擇相同模式以避免重複。公會銀行繳稅不受影響。"
+GT_MAIL_ANNOUNCE_PAYER = "付款者收到確認後"
+GT_MAIL_ANNOUNCE_BANKER = "銀行角色收款時"
+GT_MAIL_ANNOUNCE_OFF = "關閉郵寄繳稅公告"
+GT_MAIL_BANKER_ANNOUNCE = "[GuildGoldTax] 收到 %s 郵寄的稅款：%s。"

@@ -41,13 +41,14 @@ GildenSteuerSettings.AceConfig = {
             descStyle = "inline";
             min = 0;
             max = 1;
-            step = 0.05;
+            step = 0.01;
             isPercent = true;
             order = 101;
             set = function(info, val)
-                GildenSteuer.db.char.rate = val
+                GildenSteuer.db.char.rate = math.floor(val * 100 + 0.5) / 100
+                if GildenSteuer.NotifyStatus then GildenSteuer:NotifyStatus() end
                 -- Anzeige sofort aktualisieren (z. B. „zu zahlen“-Status)
-                GS_Commit(string.format("%s: %s%%", GT_CONFIG_TAXES_RANGE, tostring(val*100)), true)
+                GS_Commit(string.format("%s: %s%%", GT_CONFIG_TAXES_RANGE, tostring(math.floor(val*100+0.5))), true)
             end;
             get = function(info) return GildenSteuer.db.char.rate end;
         };

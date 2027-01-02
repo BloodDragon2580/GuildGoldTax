@@ -164,3 +164,16 @@ GT_MAIL_RECOVERY_BUTTON = "Erhaltene Zahlung nachtragen"
 GT_MAIL_RECOVERY_CONFIRM = "Erhalt verbindlich bestätigen"
 GT_MAIL_RECOVERY_DONE = "Erhaltene Steuerpost manuell bestätigt: "
 GT_MAIL_RECOVERY_PAYMENT_DONE = "Zahlung bestätigt. Neue Postzahlung möglich."
+
+
+-- Contribution overview and announcement preferences
+GT_LOGIN_DEBT = "Derzeit offene Steuern: %s"
+GT_MERCHANT_SUMMARY = "Händlerbesuch: %s erhalten (Steuer %s)."
+GT_GUI_GUILD_TOTAL = "Gesamtbeiträge (alle bekannten Gildenmitglieder): %s"
+GT_GUI_ADDON_ONLY = "Nur GuildGoldTax-Nutzer"
+GT_MAIL_ANNOUNCE_MODE = "Gildenchat bei Postzahlungen"
+GT_MAIL_ANNOUNCE_MODE_DESC = "Gildenchat-Ankündigungen müssen aktiviert sein. Bei allen Beteiligten denselben Modus wählen, um doppelte Nachrichten zu vermeiden. Gildenbankzahlungen bleiben unverändert."
+GT_MAIL_ANNOUNCE_PAYER = "Zahler nach Bestätigung"
+GT_MAIL_ANNOUNCE_BANKER = "Bankchar bei Golderhalt"
+GT_MAIL_ANNOUNCE_OFF = "Aus für Postzahlungen"
+GT_MAIL_BANKER_ANNOUNCE = "[GuildGoldTax] Steuerpost von %s erhalten: %s."

@@ -171,3 +171,16 @@ GT_MAIL_RECOVERY_BUTTON = "Registra pagamento ricevuto"
 GT_MAIL_RECOVERY_CONFIRM = "Conferma ricezione effettiva"
 GT_MAIL_RECOVERY_DONE = "Posta fiscale ricevuta, confermata manualmente: "
 GT_MAIL_RECOVERY_PAYMENT_DONE = "Pagamento confermato. Puoi inviarne un altro."
+
+
+-- Contribution overview and announcement preferences
+GT_LOGIN_DEBT = "Imposte in sospeso: %s"
+GT_MERCHANT_SUMMARY = "Visita al mercante: ricevuti %s (imposta %s)."
+GT_GUI_GUILD_TOTAL = "Contributi totali (membri noti): %s"
+GT_GUI_ADDON_ONLY = "Solo utenti di GuildGoldTax"
+GT_MAIL_ANNOUNCE_MODE = "Annuncio dei pagamenti postali in gilda"
+GT_MAIL_ANNOUNCE_MODE_DESC = "Attiva gli annunci di gilda. Usa la stessa modalità per tutti i partecipanti per evitare duplicati. I pagamenti alla banca non cambiano."
+GT_MAIL_ANNOUNCE_PAYER = "Pagante dopo la conferma"
+GT_MAIL_ANNOUNCE_BANKER = "Banchiere alla ricezione"
+GT_MAIL_ANNOUNCE_OFF = "Disattivato per i pagamenti postali"
+GT_MAIL_BANKER_ANNOUNCE = "[GuildGoldTax] Imposta ricevuta per posta da %s: %s."

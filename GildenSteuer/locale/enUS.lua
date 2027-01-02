@@ -171,3 +171,16 @@ GT_MAIL_RECOVERY_BUTTON = "Record received payment"
 GT_MAIL_RECOVERY_CONFIRM = "Confirm actual receipt"
 GT_MAIL_RECOVERY_DONE = "Received tax mail manually confirmed: "
 GT_MAIL_RECOVERY_PAYMENT_DONE = "Payment confirmed. A new mail payment is possible."
+
+
+-- Contribution overview and announcement preferences
+GT_LOGIN_DEBT = "Outstanding tax: %s"
+GT_MERCHANT_SUMMARY = "Merchant visit: received %s (tax %s)."
+GT_GUI_GUILD_TOTAL = "Total contributions (all known guild members): %s"
+GT_GUI_ADDON_ONLY = "Only GuildGoldTax users"
+GT_MAIL_ANNOUNCE_MODE = "Mail payment guild announcement"
+GT_MAIL_ANNOUNCE_MODE_DESC = "Requires guild chat announcements to be enabled. Use the same mode on all participating characters to avoid duplicate messages. Bank payments are unchanged."
+GT_MAIL_ANNOUNCE_PAYER = "Payer after confirmation"
+GT_MAIL_ANNOUNCE_BANKER = "Banker on receipt"
+GT_MAIL_ANNOUNCE_OFF = "Off for mail payments"
+GT_MAIL_BANKER_ANNOUNCE = "[GuildGoldTax] Received guild tax by mail from %s: %s."
