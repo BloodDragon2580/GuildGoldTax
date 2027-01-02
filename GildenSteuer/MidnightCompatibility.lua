@@ -1,9 +1,10 @@
--- GuildGoldTax 17.6 - Midnight compatibility layer.
+-- GuildGoldTax 17.8 - Midnight compatibility layer.
 -- Loaded after the original core, settings and GUI. No SavedVariables reset.
 local A = GildenSteuer
 if not A or A._midnight171 then return end
 A._midnight171 = true
 local PREFIX = "GuildGoldTax"
+local VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("GildenSteuer", "Version")) or "18.2"
 local INTERACTION = Enum and Enum.PlayerInteractionType or {}
 local GUILD = INTERACTION.GuildBanker or 10
 local BANK = INTERACTION.Banker or 8
@@ -27,7 +28,7 @@ local function available() return A.db and A.isReady and A.guildId and A.playerN
 local function say(s) A:Print(s) end
 local D = {mailActiveEvents=0, incomeEvents=0, opens=0, calls=0, moneyEvents=0, confirmed=0, unconfirmed=0,
     sent=0, received=0, applied=0, refused=0, lastSend="-", lastBank="-", lastDelta="-", lastPayment="-"}
-local function log(s) if A.db then A:Debug("17.6: " .. s) end end
+local function log(s) if A.db then A:Debug(VERSION .. ": " .. s) end end
 local function refresh()
     if A.GUI then
         A.GUI.updated = nil
@@ -248,7 +249,7 @@ function A.QueueIteration()
     pump()
 end
 function A:OnSyncCommand()
-    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.6: /ggtax diagnose"); return end
+    if not available() then self:PrintNotReady(); say("GuildGoldTax " .. VERSION .. ": /ggtax diagnose"); return end
     scopeQueue(); self:NotifyStatus(); requestAll(); if self.MailPump then self:MailPump() end; nextOwn=clock()+120; nextMissing=clock()+30; nextRequest=clock()+300; pump()
     if restricted() then
         say(GT_SYNC_BLOCKED)
@@ -1260,7 +1261,7 @@ end
 -- Diagnostics and opt-in guild chat. No account or character identifiers in output.
 function A:OnDiagnosticCommand()
     local ver,build=GetBuildInfo()
-    say("GuildGoldTax 17.6 | WoW "..tostring(ver).." ("..tostring(build)..")")
+    say("GuildGoldTax " .. VERSION .. " | WoW "..tostring(ver).." ("..tostring(build)..")")
     say("Ready="..tostring(not not available()).." | bank="..D.lastBank.." | opens="..D.opens.." | calls="..D.calls.." | moneyEvents="..D.moneyEvents)
     say("Hooks: legacy="..tostring(D.legacyHook).." modern="..tostring(D.modernHook).." | lastDelta="..D.lastDelta.." | payment="..D.lastPayment)
     say("Confirmed="..D.confirmed.." | unconfirmed="..D.unconfirmed.." | sent="..D.sent.." | received="..D.received.." | applied="..D.applied.." | refused="..D.refused.." | sendResult="..D.lastSend)
@@ -1309,5 +1310,5 @@ loadedFrame:SetScript("OnEvent",function(frame,event)
         return
     end
     frame:UnregisterEvent("PLAYER_LOGIN")
-    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.6")))
+    say(string.format(GT_LOADED, VERSION))
 end)

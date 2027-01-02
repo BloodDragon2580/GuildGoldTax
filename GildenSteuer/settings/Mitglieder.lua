@@ -1,4 +1,4 @@
-local Type, Version = "Mitglieder", 2
+local Type, Version = "Mitglieder", 6
 local AceGUI = LibStub and LibStub("AceGUI-3.0", true)
 if not AceGUI or (AceGUI:GetWidgetVersion(Type) or 0) >= Version then return end
 
@@ -6,8 +6,8 @@ local _G = _G
 local CreateFrame, UIParent, Ambiguate = CreateFrame, UIParent, Ambiguate
 
 local function MoneyString(value)
-	if value then
-		return GildenSteuer:FormatMoney(floor(value / 100 / 100) * 100 * 100)
+	if type(value) == "number" then
+		return GildenSteuer:FormatMoney(math.floor(value))
 	end
 	return "-"
 end
@@ -16,12 +16,23 @@ local function CreateRow(self, parent)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetHeight(self.rowHeight)
 	row.cols = {}
-	for i, r in pairs(self.columns) do
+	for i, r in ipairs(self.columns) do
 		local col = CreateFrame("Button", nil, row)
 		col:SetHeight(self.rowHeight)
 		col.textString = col:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall") -- 12.0.5: BACKGROUND kann in Szenarien hinter dem Frame verschwinden
 		col.textString:SetAllPoints()
 		col.textString:SetJustifyH(r[3])
+		-- Full values remain accessible at the original compact column widths.
+		col:SetScript("OnEnter", function(cell)
+			local text = cell.textString:GetText()
+			if not text or text == "" or not GameTooltip then return end
+			GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+			GameTooltip:SetText(text, 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		col:SetScript("OnLeave", function(cell)
+			if GameTooltip and GameTooltip:IsOwned(cell) then GameTooltip:Hide() end
+		end)
 		row.cols[#row.cols + 1] = col
 	end
 	return row
@@ -36,7 +47,7 @@ local function LayoutCols(self, row)
 		total = total + self.columns[i][4]
 	end
 	local left = 0
-	for i, col in pairs(row.cols) do
+	for i, col in ipairs(row.cols) do
 		local width = (self.columns[i][4] / total) * width
 		col:SetWidth(width)
 		col:SetHeight(height)
@@ -55,7 +66,40 @@ local function PrepareData(self)
 		end
 	end
 
+	-- Sort a filtered copy; never change the underlying guild data.
+	local key = self.sortKey or "name"
+	local ascending = self.sortAscending ~= false
+	local function nameOf(row)
+		return string.lower(row.fullNameRaw or "")
+	end
+	local function valueOf(row)
+		if key == "name" then return nameOf(row) end
+		if key == "rank" then return tonumber(row.rankIndex) end
+		local index = key:match("^month([123])$")
+		if index then return tonumber(row.months and row.months[tonumber(index)]) end
+		return tonumber(row[key])
+	end
+	table.sort(prepared, function(a, b)
+		local av, bv = valueOf(a), valueOf(b)
+		-- Unknown values are not zero contributions and always sort last.
+		if av == bv then return nameOf(a) < nameOf(b) end
+		if av == nil then return false end
+		if bv == nil then return true end
+		if ascending then return av < bv end
+		return av > bv
+	end)
 	return prepared
+end
+
+local function UpdateSortHeaders(self)
+	for i, col in ipairs(self.headerLine.cols) do
+		local definition = self.columns[i]
+		local label = definition[2]
+		if definition[1] == self.sortKey then
+			label = label .. (self.sortAscending and " ^" or " v")
+		end
+		col.textString:SetText(label)
+	end
 end
 
 local function Layout(self)
@@ -106,6 +150,21 @@ local methods = {
 		self:RefreshRows()
 	end,
 
+	["SortBy"] = function(self, key)
+		if self.sortKey == key then
+			self.sortAscending = not self.sortAscending
+		else
+			self.sortKey = key
+			self.sortAscending = true
+		end
+		if self.scroll then
+			if FauxScrollFrame_SetOffset then FauxScrollFrame_SetOffset(self.scroll, 0) else self.scroll.offset = 0 end
+			if self.scrollBar then self.scrollBar:SetValue(0) end
+		end
+		UpdateSortHeaders(self)
+		self:RefreshRows()
+	end,
+
 	["SetAddonUsersOnly"] = function(self, addonOnly)
 		self.addonUsersOnly = not not addonOnly
 		if self.scroll then
@@ -138,7 +197,7 @@ local methods = {
 				self.rows[i]:Show()
 				local rowData = data[i + offset]
 				if not rowData then break end
-				self.rows[i].cols[1].textString:SetText(Ambiguate(rowData.fullName, "guild"))
+				self.rows[i].cols[1].textString:SetText(rowData.fullName or "")
 				self.rows[i].cols[2].textString:SetText(rowData.rank)
 				if rowData.version == nil then
 					self.rows[i].cols[3].textString:SetText("")
@@ -178,7 +237,7 @@ local function Constructor()
 			GT_GUI_MONTH_12,
 	}
 
-	months = {}
+	local months = {}
 	local month = tonumber(date("%m"))
 	for i=1, 3 do
 		months[i] = monthNames[month]
@@ -191,12 +250,12 @@ local function Constructor()
 		frame = frame,
 		columns = {
 			{"name", GT_GUI_COL_NAME, "LEFT", 1},
-			{"name", GT_GUI_COL_RANK, "LEFT", 1},
-			{"name", GT_GUI_COL_TAX, "RIGHT", 0.6},
-			{"name", months[1], "RIGHT", 0.5},
-			{"name", months[2], "RIGHT", 0.5},
-			{"name", months[3], "RIGHT", 0.5},
-			{"name", GT_GUI_COL_TOTAL, "RIGHT", 0.5},
+			{"rank", GT_GUI_COL_RANK, "LEFT", 1},
+			{"tax", GT_GUI_COL_TAX, "RIGHT", 0.6},
+			{"month1", months[1], "RIGHT", 0.5},
+			{"month2", months[2], "RIGHT", 0.5},
+			{"month3", months[3], "RIGHT", 0.5},
+			{"total", GT_GUI_COL_TOTAL, "RIGHT", 0.5},
 		},
 		numRows = 0,
 		rowHeight = 16,
@@ -207,13 +266,17 @@ local function Constructor()
 		thumbHeight = 50,
 		rows = {},
 		data = {},
-		addonUsersOnly = false
+		addonUsersOnly = false,
+		sortKey = "name",
+		sortAscending = true
 	}
 
 	widget.headerLine = CreateRow(widget, frame)
-	for i, col in pairs(widget.headerLine.cols) do
-		col.textString:SetText(widget.columns[i][2])
+	for i, col in ipairs(widget.headerLine.cols) do
+		local key = widget.columns[i][1]
+		col:SetScript("OnClick", function() widget:SortBy(key) end)
 	end
+	UpdateSortHeaders(widget)
 
 	widget.content = CreateFrame("Frame", nil, frame)
 

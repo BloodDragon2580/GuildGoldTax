@@ -1,33 +1,13 @@
-local VERSION = "17.7"
-local DEVELOPMENT = false
-local SLASH_COMMAND = "guildgoldtax"
-local MESSAGE_PREFIX = "GuildGoldTax"
-local REFRESH_ALL_PERIOD = 1 * 60
-local REFRESH_PLAYER_STATUS_PERIOD = 3 * 60 * 60
-local PURGE_DATA_PERIOD = 3 * 60
-local QUEUE_ITERATION = 15
-
-local DEFAULTS = {
-  realm = { history = {}, status = {} },
-  profile = {
-    version = 0,
-    debug = false,
-    verbose = false,
-    logging = true,
-    addonUsersOnly = false,
-    mailAnnouncementMode = "payer",
-    autopay = true,
-    direct = true,
-    ignoreMailIncome = false,
-    ignoreTradeIncome = false,
-    minimap = { hide = false },
-  },
-  char = {
-    rate = 0.10,
-    -- optional: warbandAutoDeposit wird auch per Init migriert, aber kann hier stehen:
-    -- warbandAutoDeposit = { enabled=false, goldToKeep=10000000 },
-  },
-}
+local _, private = ...
+local Config = assert(private and private.config, "GuildGoldTax Config.lua was not loaded")
+local DEVELOPMENT = Config.development
+local SLASH_COMMAND = Config.slashCommand
+local MESSAGE_PREFIX = Config.messagePrefix
+local REFRESH_ALL_PERIOD = Config.refreshAllPeriod
+local REFRESH_PLAYER_STATUS_PERIOD = Config.refreshPlayerStatusPeriod
+local PURGE_DATA_PERIOD = Config.purgeDataPeriod
+local QUEUE_ITERATION = Config.queueIteration
+local DEFAULTS = Config.defaults
 
 GildenSteuer = LibStub("AceAddon-3.0"):NewAddon(
   "GildenSteuer",
@@ -117,7 +97,7 @@ end
 local _GS_GetMoney = GetMoney
 local _GS_C_Bank = C_Bank
 local _GS_C_Timer = C_Timer
-local _GS_GetCoinTextureString = C_CurrencyInfo.GetCoinTextureString
+local _GS_GetCoinTextureString = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
 
 -- ============================================================
 -- One-time Popup (Migration / Info)
@@ -792,7 +772,7 @@ function GildenSteuer:OnSlashCommand(input, val)
 	if self.commands[operation] then
 		self[self.commands[operation]](self, unpack(args, 2))
 	else
-		self:Print("GuildGoldTax: /ggtax [sync|diagnose|debug|status|mail|mailinbox|mailcollect|mailcancel]")
+		self:Print("GuildGoldTax: /ggtax [sync|diagnose|debug|status|mail|mailinbox|mailcollect|mailcancel|finance|ledger|dashboard]")
 	end
 end
 

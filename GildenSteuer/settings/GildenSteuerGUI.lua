@@ -64,6 +64,16 @@ local function Colorize(hex, text)
   return ("|cff%s%s|r"):format(hex or "ffffff", text or "")
 end
 
+-- Show all denominations in the guild total, including zero values.
+local function FormatFullMoney(amount)
+  amount = math.max(0, math.floor(tonumber(amount) or 0))
+  local gold = math.floor(amount / 10000)
+  local silver = math.floor((amount % 10000) / 100)
+  local copper = amount % 100
+  local goldText = BreakUpLargeNumbers and BreakUpLargeNumbers(gold) or tostring(gold)
+  return string.format("%s|TInterface\\MoneyFrame\\UI-GoldIcon:14:14:0:0|t %02d|TInterface\\MoneyFrame\\UI-SilverIcon:14:14:0:0|t %02d|TInterface\\MoneyFrame\\UI-CopperIcon:14:14:0:0|t", goldText, silver, copper)
+end
+
 local function IsPlayerMoving()
   if GetUnitSpeed then
     return (GetUnitSpeed("player") or 0) > 0
@@ -296,10 +306,53 @@ function GUI:Create()
   self._contentGroup.frame:SetPoint("BOTTOMRIGHT", self.frame.content, "BOTTOMRIGHT", 0, 0)
   self._contentGroup:SetLayout("Static")
 
+  -- Existing AceGUI slider style and localized rate label. No theme changes.
+  self.rateSlider = AceGUI:Create("Slider")
+  self.rateSlider.frame:SetParent(self._contentGroup.frame)
+  self.rateSlider.frame:SetPoint("TOPLEFT", self._contentGroup.frame, "TOPLEFT", 4, -2)
+  self.rateSlider.frame:SetPoint("TOPRIGHT", self._contentGroup.frame, "TOPRIGHT", -158, -2)
+  self.rateSlider:SetHeight(44)
+  self.rateSlider:SetLabel(GT_CONFIG_TAXES_RANGE)
+  self.rateSlider:SetIsPercent(true)
+  self.rateSlider:SetSliderValues(0, 1, 0.01)
+  self.rateSlider:SetValue(tonumber(GildenSteuer:GetRate()) or 0)
+
+  -- Update the local tax rate immediately, but coalesce network/print updates
+  -- while dragging or scrolling. AceGUI also accepts exact numeric input.
+  local revision = 0
+  local function changeRate(_, _, value)
+    value = tonumber(value)
+    if not value or value ~= value then return end
+    local rate = math.max(0, math.min(100, math.floor(value * 100 + 0.5))) / 100
+    if math.abs((tonumber(GildenSteuer:GetRate()) or 0) - rate) < 0.000001 then return end
+    GildenSteuer.db.char.rate = rate
+    GUI:UpdatePayedStatus()
+    revision = revision + 1
+    local ticket = revision
+    C_Timer.After(0.35, function()
+      if ticket ~= revision or GildenSteuer:GetRate() ~= rate then return end
+      if GildenSteuer.NotifyStatus then GildenSteuer:NotifyStatus() end
+      GUI.updated = nil
+      if GUI:IsShown() then GUI:RefreshTable() end
+      if type(SaveAddOns) == "function" then C_Timer.After(0, SaveAddOns) end
+      local registry = LibStub("AceConfigRegistry-3.0", true)
+      if registry then registry:NotifyChange("GildenSteuer") end
+      GildenSteuer:Print(string.format("%s: %d%%", GT_CONFIG_TAXES_RANGE, math.floor(rate * 100 + 0.5)))
+    end)
+  end
+  self.rateSlider:SetCallback("OnValueChanged", changeRate)
+  self.rateSlider:SetCallback("OnMouseUp", changeRate)
+  self.rateSlider.frame:Show()
+  local finance = CreateFrame("Button", nil, self._contentGroup.frame, "UIPanelButtonTemplate")
+  finance:SetPoint("TOPRIGHT", -4, -10)
+  finance:SetSize(148, 28)
+  finance:SetText(GT_FIN_TITLE)
+  finance:SetScript("OnClick", function() GildenSteuer:OnFinanceCommand() end)
+
   -- Mitglieder-Tabelle (dein Custom-Widget)
   self.table = AceGUI:Create("Mitglieder")
   self.table.frame:SetParent(self._contentGroup.frame) -- wichtig fürs Hide
-  self.table:SetPoint("TOPLEFT", self._contentGroup.frame, "TOPLEFT", 0, 0)
+  self.table:SetPoint("TOPLEFT", self._contentGroup.frame, "TOPLEFT", 0, -50)
   self.table:SetPoint("BOTTOMRIGHT", self._contentGroup.frame, "BOTTOMRIGHT", 0, 56)
   self.table:SetAddonUsersOnly(GildenSteuer.db.profile.addonUsersOnly)
 
@@ -371,6 +424,10 @@ function GUI:UpdatePayedStatus()
 
   local tax  = tonumber(GildenSteuer:GetTax()) or 0
   local rate = tonumber(GildenSteuer:GetRate()) or 0
+
+  if self.rateSlider and math.abs((tonumber(self.rateSlider:GetValue()) or 0) - rate) > 0.000001 then
+    self.rateSlider:SetValue(rate)
+  end
 
   if tax > 0 then
     self.status = safe_fmt(GT_GUI_TAX, GildenSteuer:FormatMoney(tax))
@@ -466,7 +523,7 @@ function GUI:RefreshTable()
 
   self.data = rows
   if self.totalText then
-    self.totalText:SetText(string.format(GT_GUI_GUILD_TOTAL, known>0 and GildenSteuer:FormatMoney(total) or "-"))
+    self.totalText:SetText(string.format(GT_GUI_GUILD_TOTAL, known>0 and FormatFullMoney(total) or "-"))
   end
   self.updated = now
   if self.table then
