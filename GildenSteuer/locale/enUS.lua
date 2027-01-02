@@ -158,3 +158,7 @@ GT_LOADED = "%s loaded. Commands: /ggtax or /guildgoldtax. Diagnostic: /ggtax di
 GT_CHAT_SETTING_APPLIED = "Setting applied."
 GT_CHAT_SETTING_ON = "ON"
 GT_CHAT_SETTING_OFF = "OFF"
+
+GT_MAIL_OPEN_SEND_FORM = "Open send form"
+GT_MAIL_SEND_UNVERIFIED = "Send not verified. If not yet sent, use the normal mail form. Never send twice."
+GT_MAIL_EMPTY_INBOX = "Mailbox empty. No mail has arrived in the loaded inbox."

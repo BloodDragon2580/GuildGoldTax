@@ -158,3 +158,7 @@ GT_LOADED = "%s carregado. Comandos: /ggtax ou /guildgoldtax. Diagnóstico: /ggt
 GT_CHAT_SETTING_APPLIED = "Configuração aplicada."
 GT_CHAT_SETTING_ON = "ATIVADO"
 GT_CHAT_SETTING_OFF = "DESATIVADO"
+
+GT_MAIL_OPEN_SEND_FORM = "Abrir formulário de envio"
+GT_MAIL_SEND_UNVERIFIED = "Envio não verificado. Se ainda não enviou, use o formulário normal. Não envie duas vezes."
+GT_MAIL_EMPTY_INBOX = "Caixa vazia. Nenhuma carta na caixa carregada."

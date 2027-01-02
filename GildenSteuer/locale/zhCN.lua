@@ -158,3 +158,7 @@ GT_LOADED = "%s 已加载。命令：/ggtax 或 /guildgoldtax。诊断：/ggtax 
 GT_CHAT_SETTING_APPLIED = "设置已应用。"
 GT_CHAT_SETTING_ON = "开启"
 GT_CHAT_SETTING_OFF = "关闭"
+
+GT_MAIL_OPEN_SEND_FORM = "打开邮件发送界面"
+GT_MAIL_SEND_UNVERIFIED = "发送未核实。若尚未发送，请使用普通邮件表单。切勿重复发送。"
+GT_MAIL_EMPTY_INBOX = "邮箱为空。已加载的收件箱中没有邮件。"

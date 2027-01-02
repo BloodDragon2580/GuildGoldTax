@@ -158,3 +158,7 @@ GT_LOADED = "%s загружен. Команды: /ggtax или /guildgoldtax. �
 GT_CHAT_SETTING_APPLIED = "Настройка применена."
 GT_CHAT_SETTING_ON = "ВКЛ"
 GT_CHAT_SETTING_OFF = "ВЫКЛ"
+
+GT_MAIL_OPEN_SEND_FORM = "Открыть форму отправки"
+GT_MAIL_SEND_UNVERIFIED = "Отправка не проверена. Если ещё не отправлено, используйте обычную форму. Не отправляйте дважды."
+GT_MAIL_EMPTY_INBOX = "Почтовый ящик пуст. В загруженном списке нет писем."

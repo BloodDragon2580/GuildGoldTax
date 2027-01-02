@@ -151,3 +151,7 @@ GT_LOADED = "%s geladen. Befehle: /ggtax oder /guildgoldtax. Diagnose: /ggtax di
 GT_CHAT_SETTING_APPLIED = "Einstellung übernommen."
 GT_CHAT_SETTING_ON = "AN"
 GT_CHAT_SETTING_OFF = "AUS"
+
+GT_MAIL_OPEN_SEND_FORM = "Postformular öffnen"
+GT_MAIL_SEND_UNVERIFIED = "Versand nicht geprüft. Falls noch nicht gesendet, normales Postformular nutzen. Nicht doppelt senden."
+GT_MAIL_EMPTY_INBOX = "Postfach leer. Im geladenen Posteingang ist keine Post angekommen."

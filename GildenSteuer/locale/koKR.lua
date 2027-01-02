@@ -158,3 +158,7 @@ GT_LOADED = "%s 로드됨. 명령: /ggtax 또는 /guildgoldtax. 진단: /ggtax d
 GT_CHAT_SETTING_APPLIED = "설정이 적용되었습니다."
 GT_CHAT_SETTING_ON = "켜짐"
 GT_CHAT_SETTING_OFF = "꺼짐"
+
+GT_MAIL_OPEN_SEND_FORM = "우편 보내기 열기"
+GT_MAIL_SEND_UNVERIFIED = "발송 미확인. 아직 보내지 않았다면 일반 우편 양식을 이용하세요. 중복 발송 금지."
+GT_MAIL_EMPTY_INBOX = "우편함이 비어 있습니다. 불러온 우편이 없습니다."

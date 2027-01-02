@@ -1,4 +1,4 @@
--- GuildGoldTax 17.3 - Midnight compatibility layer.
+-- GuildGoldTax 17.4 - Midnight compatibility layer.
 -- Loaded after the original core, settings and GUI. No SavedVariables reset.
 local A = GildenSteuer
 if not A or A._midnight171 then return end
@@ -27,7 +27,7 @@ local function available() return A.db and A.isReady and A.guildId and A.playerN
 local function say(s) A:Print(s) end
 local D = {mailActiveEvents=0, incomeEvents=0, opens=0, calls=0, moneyEvents=0, confirmed=0, unconfirmed=0,
     sent=0, received=0, applied=0, refused=0, lastSend="-", lastBank="-", lastDelta="-", lastPayment="-"}
-local function log(s) if A.db then A:Debug("17.3: " .. s) end end
+local function log(s) if A.db then A:Debug("17.4: " .. s) end end
 local function refresh()
     if A.GUI then
         A.GUI.updated = nil
@@ -248,7 +248,7 @@ function A.QueueIteration()
     pump()
 end
 function A:OnSyncCommand()
-    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.3: /ggtax diagnose"); return end
+    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.4: /ggtax diagnose"); return end
     scopeQueue(); self:NotifyStatus(); requestAll(); if self.MailPump then self:MailPump() end; nextOwn=clock()+120; nextMissing=clock()+30; nextRequest=clock()+300; pump()
     if restricted() then
         say(GT_SYNC_BLOCKED)
@@ -843,17 +843,28 @@ local function draftEmpty()
     end
     return true
 end
+local function openNativeSendTab()
+    if not visibleFrame(MailFrame) or restricted() then return false end
+    if not visibleFrame(SendMailFrame) then
+        if type(MailFrameTab_OnClick)~="function" then return false end
+        MailFrameTab_OnClick(nil,2)
+    end
+    return visibleFrame(SendMailFrame)
+end
 local function prepareNativeDraft(i)
     -- Explicit click only, and only into a completely empty draft. A pending
     -- invoice is never automatically re-filled, even after a failed send.
     if not visibleFrame(MailFrame) or restricted() or not i then return false end
-    if type(MailFrameTab_OnClick)~="function" then return false end
-    if not visibleFrame(SendMailFrame) then MailFrameTab_OnClick(nil,2) end
-    if not visibleFrame(SendMailFrame) or not draftEmpty() then return false end
+    if not openNativeSendTab() or not draftEmpty() then return false end
     local sendMoney=SendMailSendMoneyButton
-    if not sendMoney or not sendMoney.GetChecked then return false end
-    local checked=sendMoney:GetChecked()
-    if not public(checked) or (checked~=true and checked~=1) then return false end
+    if sendMoney and sendMoney.GetChecked then
+        local checked=sendMoney:GetChecked()
+        if not public(checked) or (checked~=true and checked~=1) then return false end
+    elseif SendMailCODButton and SendMailCODButton.GetChecked then
+        -- Newer UI variants may expose only the COD control under this name.
+        local checked=SendMailCODButton:GetChecked()
+        if not public(checked) or (checked~=false and checked~=nil and checked~=0) then return false end
+    else return false end
     -- Only normal input controls are populated. Never call protected setters,
     -- the send button handler, or SendMail. Blizzard retains final confirmation.
     SendMailNameEditBox:SetText(i.bank)
@@ -896,6 +907,7 @@ local function refreshMailPanel()
     local bank=configuredBank(m)
     local blocked=restricted() or not A:IsMailInteractionActive()
     p.main:SetShown(not banker); p.cancel:SetShown(not banker and i~=nil)
+    p.openSend:SetShown(not banker and i~=nil); p.openSend:SetEnabled(not blocked)
     p.next:SetShown(not not banker); p.collect:SetShown(not not banker)
     p.recipient:SetShown(i~=nil); p.subject:SetShown(i~=nil)
     p.recLabel:SetShown(i~=nil); p.subLabel:SetShown(i~=nil)
@@ -906,14 +918,14 @@ local function refreshMailPanel()
         local r=rows[pos]
         -- Keep a displayed snapshot. The click handler checks it again.
         selectedReceipt=r
-        p.info:SetText(r and (GT_MAIL_LETTER..pos.." / "..#rows.."\n"..r.payer.."\n"..moneyText(r.amount).."\n"..r.id) or GT_MAIL_NO_ELIGIBLE_PANEL)
+        p.info:SetText(r and (GT_MAIL_LETTER..pos.." / "..#rows.."\n"..r.payer.."\n"..moneyText(r.amount).."\n"..r.id) or (inboxCount()==0 and GT_MAIL_EMPTY_INBOX or GT_MAIL_NO_ELIGIBLE_PANEL))
         p.next:SetEnabled(#rows>1 and not blocked)
         p.collect:SetEnabled(r~=nil and not blocked and not mailTake and not pending and not scheduled)
         p.cancel:Hide()
     else
         selectedReceipt=nil
         if i then
-            p.info:SetText(GT_MAIL_RESERVED..moneyText(i.amount).."\n"..GT_MAIL_WAIT_CONFIRM)
+            p.info:SetText(GT_MAIL_RESERVED..moneyText(i.amount).."\n"..GT_MAIL_SEND_UNVERIFIED)
             if p.recipient:GetText()~=i.bank then p.recipient:SetText(i.bank) end
             if p.subject:GetText()~=i.id then p.subject:SetText(i.id) end
             p.main:SetText(GT_MAIL_REQUEST_CONFIRM)
@@ -931,7 +943,7 @@ end
 local function buildMailPanel()
     if mailPanel or not MailFrame or InCombatLockdown() then return end
     local p=CreateFrame("Frame","GuildGoldTaxMailboxPanel",MailFrame,"BackdropTemplate")
-    p:SetSize(304,312); p:SetPoint("TOPLEFT",MailFrame,"TOPRIGHT",8,0)
+    p:SetSize(304,390); p:SetPoint("TOPLEFT",MailFrame,"TOPRIGHT",8,0)
     p:SetFrameStrata("DIALOG"); p:SetClampedToScreen(true)
     p:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",edgeSize=14,insets={left=3,right=3,top=3,bottom=3}})
     p:SetBackdropColor(.045,.065,.09,.97); p:SetBackdropBorderColor(.85,.55,.18,1)
@@ -940,8 +952,8 @@ local function buildMailPanel()
         t:SetPoint("TOPLEFT",14,y); t:SetWidth(276); t:SetJustifyH("LEFT"); t:SetWordWrap(true); return t
     end
     local title=label(-13,"GameFontNormalLarge"); title:SetText("GuildGoldTax")
-    p.info=label(-39); p.recLabel=label(-85); p.recLabel:SetText(GT_MAIL_COPY_RECIPIENT)
-    p.subLabel=label(-128); p.subLabel:SetText(GT_MAIL_COPY_SUBJECT)
+    p.info=label(-39); p.recLabel=label(-113); p.recLabel:SetText(GT_MAIL_COPY_RECIPIENT)
+    p.subLabel=label(-156); p.subLabel:SetText(GT_MAIL_COPY_SUBJECT)
     local function copyField(y)
         local e=CreateFrame("EditBox",nil,p,"InputBoxTemplate")
         e:SetSize(266,20); e:SetPoint("TOPLEFT",19,y); e:SetAutoFocus(false)
@@ -950,13 +962,19 @@ local function buildMailPanel()
         e:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
         return e
     end
-    p.recipient=copyField(-103); p.subject=copyField(-146)
-    p.note=label(-221); p.note:SetTextColor(.95,.78,.42)
+    p.recipient=copyField(-131); p.subject=copyField(-174)
+    p.note=label(-303); p.note:SetTextColor(.95,.78,.42)
     local function button(y,text,callback)
         local b=CreateFrame("Button",nil,p,"UIPanelButtonTemplate")
         b:SetSize(276,24); b:SetPoint("TOPLEFT",14,y); b:SetText(text); b:SetScript("OnClick",callback); return b
     end
-    p.main=button(-173,"",function()
+    p.openSend=button(-201,GT_MAIL_OPEN_SEND_FORM,function()
+        local m=mailDB()
+        if not m or not m.invoice or restricted() then return end
+        local ok,opened=pcall(openNativeSendTab)
+        panelStatus(ok and opened and GT_MAIL_SEND_UNVERIFIED or GT_MAIL_FILL_MANUALLY)
+    end)
+    p.main=button(-233,"",function()
         local m=mailDB(); if not m or restricted() or not visibleFrame(MailFrame) then return end
         if m.invoice then
             A:MailPump(); panelStatus(GT_MAIL_CONFIRM_REQUESTED)
@@ -964,12 +982,13 @@ local function buildMailPanel()
             A:OnMailCommand()
             if m.invoice then
                 local ok,filled=pcall(prepareNativeDraft,m.invoice)
+                D.mailDraft=ok and filled and "filled" or "manual"
                 panelStatus(ok and filled and GT_MAIL_CHECK_SEND or GT_MAIL_FILL_MANUALLY)
             end
         end
         refreshMailPanel()
     end)
-    p.cancel=button(-199,"",function()
+    p.cancel=button(-265,"",function()
         local m=mailDB(); local i=m and m.invoice
         if not i or restricted() or not visibleFrame(MailFrame) then return end
         if cancelRef~=i.id then
@@ -1017,6 +1036,8 @@ end
 local mailboxEvents=CreateFrame("Frame")
 for _,event in ipairs({"MAIL_SHOW","MAIL_CLOSED","MAIL_INBOX_UPDATE","MAIL_SEND_SUCCESS","MAIL_FAILED","PLAYER_REGEN_ENABLED"}) do mailboxEvents:RegisterEvent(event) end
 mailboxEvents:SetScript("OnEvent",function(_,event)
+    if event=="MAIL_SEND_SUCCESS" then D.mailSendEvents=(D.mailSendEvents or 0)+1
+    elseif event=="MAIL_FAILED" then D.mailFailEvents=(D.mailFailEvents or 0)+1 end
     if event=="MAIL_CLOSED" then
         if mailPanel then mailPanel:Hide(); mailPanel.note:SetText("") end
         selectedPage,selectedReceipt,cancelRef=nil,nil,nil
@@ -1030,6 +1051,7 @@ end)
 
 function A:MailDiagnostics()
     local m=mailDB()
+    say("Mail draft="..tostring(D.mailDraft or "unknown").." | sendEvents(all mail)="..tostring(D.mailSendEvents or 0).." | failEvents(all mail)="..tostring(D.mailFailEvents or 0).." | inboxLoaded="..tostring(inboxCount()).." | banker="..tostring(not not (m and isBanker(m))))
     say("Mail enabled="..tostring(m and not not m.enabled or false).." | invoice="..tostring(m and m.invoice~=nil or false).." | collected="..tostring(D.mailCollected or 0).." | paid="..tostring(D.mailPaid or 0).." | rejected="..tostring(D.mailRejected or 0))
 end
 A.commands.mail="OnMailCommand"
@@ -1058,7 +1080,7 @@ end
 -- Diagnostics and opt-in guild chat. No account or character identifiers in output.
 function A:OnDiagnosticCommand()
     local ver,build=GetBuildInfo()
-    say("GuildGoldTax 17.3 | WoW "..tostring(ver).." ("..tostring(build)..")")
+    say("GuildGoldTax 17.4 | WoW "..tostring(ver).." ("..tostring(build)..")")
     say("Ready="..tostring(not not available()).." | bank="..D.lastBank.." | opens="..D.opens.." | calls="..D.calls.." | moneyEvents="..D.moneyEvents)
     say("Hooks: legacy="..tostring(D.legacyHook).." modern="..tostring(D.modernHook).." | lastDelta="..D.lastDelta.." | payment="..D.lastPayment)
     say("Confirmed="..D.confirmed.." | unconfirmed="..D.unconfirmed.." | sent="..D.sent.." | received="..D.received.." | applied="..D.applied.." | refused="..D.refused.." | sendResult="..D.lastSend)
@@ -1101,5 +1123,5 @@ loadedFrame:SetScript("OnEvent",function(frame,event)
         return
     end
     frame:UnregisterEvent("PLAYER_LOGIN")
-    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.3")))
+    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.4")))
 end)
