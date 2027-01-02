@@ -1,4 +1,4 @@
-local VERSION = "17.4"
+local VERSION = "17.5"
 local DEVELOPMENT = false
 local SLASH_COMMAND = "guildgoldtax"
 local MESSAGE_PREFIX = "GuildGoldTax"

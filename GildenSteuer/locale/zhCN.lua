@@ -162,3 +162,12 @@ GT_CHAT_SETTING_OFF = "关闭"
 GT_MAIL_OPEN_SEND_FORM = "打开邮件发送界面"
 GT_MAIL_SEND_UNVERIFIED = "发送未核实。若尚未发送，请使用普通邮件表单。切勿重复发送。"
 GT_MAIL_EMPTY_INBOX = "邮箱为空。已加载的收件箱中没有邮件。"
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "已领取的税款邮件"
+GT_MAIL_RECOVERY_WARNING = "仅在核对发件人、主题和金额并实际收到金币后确认。"
+GT_MAIL_RECOVERY_EMPTY = "没有待确认的已领取邮件请求。"
+GT_MAIL_RECOVERY_BUTTON = "补记已收到的付款"
+GT_MAIL_RECOVERY_CONFIRM = "确认实际收款"
+GT_MAIL_RECOVERY_DONE = "已收到的税款邮件已手动确认："
+GT_MAIL_RECOVERY_PAYMENT_DONE = "付款已确认，可以再次付款。"

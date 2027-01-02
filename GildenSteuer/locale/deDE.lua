@@ -155,3 +155,12 @@ GT_CHAT_SETTING_OFF = "AUS"
 GT_MAIL_OPEN_SEND_FORM = "Postformular öffnen"
 GT_MAIL_SEND_UNVERIFIED = "Versand nicht geprüft. Falls noch nicht gesendet, normales Postformular nutzen. Nicht doppelt senden."
 GT_MAIL_EMPTY_INBOX = "Postfach leer. Im geladenen Posteingang ist keine Post angekommen."
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "Bereits abgeholte Steuerpost"
+GT_MAIL_RECOVERY_WARNING = "Nur bestätigen, wenn Absender, Betreff und Betrag geprüft wurden und das Gold tatsächlich angekommen ist."
+GT_MAIL_RECOVERY_EMPTY = "Keine offenen Bestätigungsanfragen für bereits abgeholte Post."
+GT_MAIL_RECOVERY_BUTTON = "Erhaltene Zahlung nachtragen"
+GT_MAIL_RECOVERY_CONFIRM = "Erhalt verbindlich bestätigen"
+GT_MAIL_RECOVERY_DONE = "Erhaltene Steuerpost manuell bestätigt: "
+GT_MAIL_RECOVERY_PAYMENT_DONE = "Zahlung bestätigt. Neue Postzahlung möglich."

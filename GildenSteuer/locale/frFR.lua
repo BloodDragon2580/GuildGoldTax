@@ -162,3 +162,12 @@ GT_CHAT_SETTING_OFF = "DÉSACTIVÉ"
 GT_MAIL_OPEN_SEND_FORM = "Ouvrir le formulaire d’envoi"
 GT_MAIL_SEND_UNVERIFIED = "Envoi non vérifié. Si non envoyé, utilisez le formulaire normal. Ne pas envoyer deux fois."
 GT_MAIL_EMPTY_INBOX = "Boîte vide. Aucun courrier dans la boîte chargée."
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "Courrier fiscal déjà récupéré"
+GT_MAIL_RECOVERY_WARNING = "Confirmez uniquement après avoir vérifié l’expéditeur, le sujet et le montant et reçu l’or."
+GT_MAIL_RECOVERY_EMPTY = "Aucune demande de confirmation pour le courrier déjà récupéré."
+GT_MAIL_RECOVERY_BUTTON = "Enregistrer le paiement reçu"
+GT_MAIL_RECOVERY_CONFIRM = "Confirmer la réception réelle"
+GT_MAIL_RECOVERY_DONE = "Courrier fiscal reçu, confirmé manuellement : "
+GT_MAIL_RECOVERY_PAYMENT_DONE = "Paiement confirmé. Un nouveau paiement est possible."

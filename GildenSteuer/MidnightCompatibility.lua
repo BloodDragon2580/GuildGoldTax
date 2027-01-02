@@ -1,4 +1,4 @@
--- GuildGoldTax 17.4 - Midnight compatibility layer.
+-- GuildGoldTax 17.5 - Midnight compatibility layer.
 -- Loaded after the original core, settings and GUI. No SavedVariables reset.
 local A = GildenSteuer
 if not A or A._midnight171 then return end
@@ -27,7 +27,7 @@ local function available() return A.db and A.isReady and A.guildId and A.playerN
 local function say(s) A:Print(s) end
 local D = {mailActiveEvents=0, incomeEvents=0, opens=0, calls=0, moneyEvents=0, confirmed=0, unconfirmed=0,
     sent=0, received=0, applied=0, refused=0, lastSend="-", lastBank="-", lastDelta="-", lastPayment="-"}
-local function log(s) if A.db then A:Debug("17.4: " .. s) end end
+local function log(s) if A.db then A:Debug("17.5: " .. s) end end
 local function refresh()
     if A.GUI then
         A.GUI.updated = nil
@@ -248,7 +248,7 @@ function A.QueueIteration()
     pump()
 end
 function A:OnSyncCommand()
-    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.4: /ggtax diagnose"); return end
+    if not available() then self:PrintNotReady(); say("GuildGoldTax 17.5: /ggtax diagnose"); return end
     scopeQueue(); self:NotifyStatus(); requestAll(); if self.MailPump then self:MailPump() end; nextOwn=clock()+120; nextMissing=clock()+30; nextRequest=clock()+300; pump()
     if restricted() then
         say(GT_SYNC_BLOCKED)
@@ -575,7 +575,7 @@ end)
 -- a unique invoice reference. Only the configured banker can acknowledge it,
 -- after explicitly collecting a matching money-only letter. No auto-send,
 -- no protected mail field manipulation, no unverified credit or remote ledger edits.
-local mailTake
+local mailTake, nativeSnapshot, explicitTake
 local function mailDB()
     if not available() then return end
     local c=A.db.char[A.guildId]
@@ -583,6 +583,7 @@ local function mailDB()
     if type(c.gt171Mail)~="table" then c.gt171Mail={} end
     local m=c.gt171Mail
     if type(m.receipts)~="table" then m.receipts={} end
+    if type(m.requests)~="table" then m.requests={} end
     return m
 end
 local function configuredBank(m)
@@ -597,9 +598,22 @@ local function refOK(id)
     return str(id) and #id<=48 and id:match("^GGT%-%d+%-%d+%-%d+$")~=nil
 end
 local function receiptKey(payer,id) return norm(payer)..":"..id end
+-- SavedVariables are shared between characters of the same WoW account.
+-- Keep receipts scoped to the exact guild and configured banker so a bank alt
+-- can confirm a payment even when the payer cannot be online simultaneously.
+local function sharedMail(bank)
+    if not bank or not A.db or not A.db.global or not A.guildId then return end
+    local g=A.db.global
+    g.gt175Mail=g.gt175Mail or {}
+    g.gt175Mail[A.guildId]=g.gt175Mail[A.guildId] or {}
+    local guild=g.gt175Mail[A.guildId]; local key=norm(bank)
+    guild[key]=guild[key] or {requests={},receipts={}}
+    return guild[key]
+end
 local function amountText(v) return A:FormatMoney(v).." ("..moneyText(v)..")" end
 local function queueReceipt(r)
-    push({"R",r.payer,r.id,tostring(r.amount)},false)
+    scopeQueue()
+    push({"R",r.payer,r.id,tostring(r.amount)},true)
 end
 function A:GetPayableTax()
     local m=mailDB()
@@ -609,9 +623,31 @@ end
 function A:MailPump()
     local m=mailDB()
     local i=m and m.invoice
-    if i and refOK(i.id) and copper(i.amount) and i.amount>0 and fullIdentity(i.bank) then
+    if not m then return end
+    if isBanker(m) then
+        local shared=sharedMail(ownFull())
+        if shared then
+            -- Include receipts already recorded by 17.4 for matching requests.
+            for k,r in pairs(shared.requests) do
+                if m.receipts[k] then shared.receipts[k]=m.receipts[k] end
+            end
+        end
+    end
+    local payer,bank=ownFull(),i and fullIdentity(i.bank)
+    if i and refOK(i.id) and copper(i.amount) and i.amount>0 and bank and payer then
+        local shared=sharedMail(bank)
+        local k=receiptKey(payer,i.id)
+        if shared then
+            shared.requests[k]={payer=payer,id=i.id,amount=i.amount,seen=time()}
+            local r=shared.receipts[k]
+            if r and r.payer==payer and r.id==i.id and r.amount==i.amount then
+                self:MailReceive({"R",payer,i.id,tostring(i.amount)},bank)
+                if not m.invoice then return end
+            end
+        end
         -- Re-request until acknowledged, including after logout/reload.
-        push({"M",i.bank,i.id,tostring(i.amount)},false)
+        scopeQueue()
+        push({"M",i.bank,i.id,tostring(i.amount)},true)
     end
 end
 function A:MailReceive(data,fromFull)
@@ -625,7 +661,21 @@ function A:MailReceive(data,fromFull)
         -- A request can only retrieve an existing receipt for its own sender.
         -- No message can create or modify a bank receipt.
         local r=m.receipts[receiptKey(fromFull,data[3])]
-        if r and r.payer==fromFull and r.id==data[3] and r.amount==amount then queueReceipt(r) end
+        if r and r.payer==fromFull and r.id==data[3] and r.amount==amount then
+            queueReceipt(r)
+        elseif not r and isBanker(m) then
+            -- Requests are claims, never evidence of receipt. Only show them to
+            -- the banker for explicit reconciliation of already collected mail.
+            local k=receiptKey(fromFull,data[3])
+            local previous=m.requests[k]
+            if not previous or previous.amount==amount then
+                local n=0
+                for key,v in pairs(m.requests) do
+                    if type(v)~="table" or not copper(v.seen) or time()-v.seen>30*86400 then m.requests[key]=nil else n=n+1 end
+                end
+                if m.requests[k] or n<100 then m.requests[k]={payer=fromFull,id=data[3],amount=amount,seen=time()} end
+            end
+        end
         return
     end
     local i=m.invoice
@@ -635,9 +685,13 @@ function A:MailReceive(data,fromFull)
     end
     -- Consume the matching invoice once. The banker's reply is evidence from
     -- the locally configured trusted character, not a Blizzard-signed receipt.
-    m.invoice=nil
-    self.db.char[self.guildId].tax=self:GetTax()-amount
+    -- Only release the reservation after the local history is written.
+    if not alignOwn() then return end
     self:WritePaymentToHistory(amount)
+    self.db.char[self.guildId].tax=self:GetTax()-amount
+    m.invoice=nil
+    local shared=sharedMail(fromFull)
+    if shared then shared.requests[receiptKey(ownFull(),i.id)]=nil end
     D.mailPaid=(D.mailPaid or 0)+1
     self:NotifyStatus(); refresh(); announce(amount,true)
     say(GT_MAIL_CONFIRMED..fromFull..": "..amountText(amount))
@@ -671,12 +725,15 @@ function A:OnMailCommand()
     local id=("GGT-%d-%d-%d"):format(time(),math.random(100000,999999),m.sequence)
     m.invoice={id=id,bank=bank,amount=amount,created=time()}
     showInvoice(m.invoice)
+    self:MailPump()
 end
 function A:OnMailCancelCommand(confirmWord)
     local m=mailDB(); if not m or not m.invoice then say(GT_MAIL_NO_INVOICE); return end
     if confirmWord~="CONFIRM" then
         say(GT_MAIL_CANCEL_WARNING); return
     end
+    local shared=sharedMail(fullIdentity(m.invoice.bank)); local payer=ownFull()
+    if shared and payer then shared.requests[receiptKey(payer,m.invoice.id)]=nil end
     m.invoice=nil
     say(GT_MAIL_CANCELLED)
 end
@@ -736,9 +793,11 @@ function A:OnMailCollectCommand(indexArg,idArg)
     local before=wallet()
     if not before or type(TakeInboxMoney)~="function" then say(GT_MAIL_API_UNAVAILABLE); return end
     self:UpdatePlayerMoney(before)
-    mailTake={receipt=r,key=k,before=before,expires=clock()+10,guild=self.guildId,bank=ownFull()}
+    mailTake={receipt=r,key=k,before=before,expires=clock()+30,guild=self.guildId,bank=ownFull()}
     -- Explicit banker action; never auto-collect or auto-send mail.
+    explicitTake=true
     local ok=pcall(TakeInboxMoney,index)
+    explicitTake=nil
     if not ok and mailTake then mailTake=nil; say(GT_MAIL_COLLECTION_REFUSED); return end
     local current=wallet()
     if current and self:ConsumeMailIncome(current) then self:UpdatePlayerMoney(current) end
@@ -761,17 +820,26 @@ local function letterHasMoney(p)
     end
     return false
 end
+local function saveReceipt(m,r,manual)
+    local k=receiptKey(r.payer,r.id)
+    if m.receipts[k] then return false end
+    r.received=time(); r.manual=manual or nil
+    m.receipts[k]=r; m.requests[k]=nil
+    local shared=sharedMail(ownFull())
+    if shared then shared.receipts[k]=r; shared.requests[k]=nil end
+    D.mailCollected=(D.mailCollected or 0)+1
+    queueReceipt(r)
+    say((manual and GT_MAIL_RECOVERY_DONE or GT_MAIL_COLLECTED)..r.payer.." | "..amountText(r.amount))
+    return true
+end
 local function finishMailTake(p)
-    if mailTake~=p or not p.gained or letterHasMoney(p)~=false then return false end
+    if mailTake~=p then return false end
+    if letterHasMoney(p)==false then p.removed=true end
+    if not p.gained or not p.removed then return false end
     local m=mailDB()
     if not m or m.receipts[p.key] then mailTake=nil; return false end
     mailTake=nil
-    p.receipt.received=time()
-    m.receipts[p.key]=p.receipt
-    D.mailCollected=(D.mailCollected or 0)+1
-    queueReceipt(p.receipt)
-    say(GT_MAIL_COLLECTED..p.receipt.payer.." | "..amountText(p.receipt.amount))
-    return true
+    return saveReceipt(m,p.receipt,false)
 end
 local function checkMailTake(p)
     if clock()>p.expires or A.guildId~=p.guild or ownFull()~=p.bank then
@@ -801,10 +869,52 @@ C_Timer.NewTicker(0.25,function()
     if p and checkMailTake(p) then
         if p.gained then finishMailTake(p)
         else
+            if letterHasMoney(p)==false then p.removed=true end
             local current=wallet()
             if current and A:ConsumeMailIncome(current) then A:UpdatePlayerMoney(current) end
         end
     end
+end)
+-- Observe a normal Blizzard money-collection call as well. A post-hook
+-- can run after inbox/money events, so use a recent pre-call snapshot.
+-- Bulk or ambiguous changes are deliberately left for manual reconciliation.
+local function captureNative()
+    local m=mailDB()
+    if not m or not isBanker(m) or not A:IsMailInteractionActive() or mailTake then return end
+    local current=wallet(); if not current then return end
+    local rows={}
+    for index=1,inboxCount() do
+        local r=inboxEntry(index)
+        if r and not m.receipts[receiptKey(r.payer,r.id)] then rows[index]=r end
+    end
+    nativeSnapshot={rows=rows,before=current,at=clock(),guild=A.guildId,bank=ownFull()}
+end
+local function nativeCollected(index)
+    if explicitTake or mailTake then return end
+    local snap=nativeSnapshot; nativeSnapshot=nil
+    local m=mailDB()
+    if not snap or not m or not isBanker(m) or snap.guild~=A.guildId or snap.bank~=ownFull() or clock()-snap.at>1.5 or not A:IsMailInteractionActive() then return end
+    local r=snap.rows[num(index) or 0]
+    if not r or m.receipts[receiptKey(r.payer,r.id)] then return end
+    for other,x in pairs(snap.rows) do
+        if other~=index and receiptKey(x.payer,x.id)==receiptKey(r.payer,r.id) then return end
+    end
+    local p={receipt=r,key=receiptKey(r.payer,r.id),before=snap.before,expires=clock()+30,guild=snap.guild,bank=snap.bank}
+    local current=wallet()
+    if not current or (current~=p.before and current-p.before~=r.amount) then return end
+    mailTake=p
+    D.mailNative=(D.mailNative or 0)+1
+    if current-p.before==r.amount then
+        -- PLAYER_MONEY may already have run before the secure post-hook.
+        -- Do not adjust past tax heuristically; the banker should exclude mail income.
+        if A:ConsumeMailIncome(current) then A:UpdatePlayerMoney(current) end
+    end
+end
+if type(hooksecurefunc)=="function" and type(TakeInboxMoney)=="function" then
+    D.mailNativeHook=pcall(hooksecurefunc,"TakeInboxMoney",nativeCollected)
+end
+C_Timer.NewTicker(.25,function()
+    if not mailTake then captureNative() end
 end)
 local priorHyperlink=A.HandleAddonHyperlink
 function A:HandleAddonHyperlink(link)
@@ -816,6 +926,7 @@ function A:HandleAddonHyperlink(link)
 end
 -- Mailbox companion: independent UI; never invokes SendMail or replaces Blizzard handlers.
 local mailPanel, selectedReceipt, selectedPage, cancelRef
+local recoveryPage, recoverySelected, recoveryConfirm
 local function visibleFrame(f)
     if not f or not f.IsVisible then return false end
     local ok,v=pcall(f.IsVisible,f)
@@ -891,6 +1002,25 @@ local function eligibleReceipts(m)
     end
     return list
 end
+local function recoveryRows(m)
+    local rows={}
+    local shared=sharedMail(ownFull())
+    if shared then
+        for k,r in pairs(shared.requests) do
+            if m.receipts[k] then shared.receipts[k]=m.receipts[k]
+            elseif not m.requests[k] and type(r)=="table" and copper(r.seen) and time()-r.seen<=30*86400 then m.requests[k]=r end
+        end
+    end
+    for k,r in pairs(m.requests) do
+        if type(r)=="table" and not m.receipts[k] and refOK(r.id) and copper(r.amount) and r.amount>0 and fullIdentity(r.payer)==r.payer and copper(r.seen) and time()-r.seen<=30*86400 then
+            -- Do not manually credit a letter still in the inbox.
+            local present=letterHasMoney({receipt=r})
+            if present==false then rows[#rows+1]=r end
+        end
+    end
+    table.sort(rows,function(a,b) return receiptKey(a.payer,a.id)<receiptKey(b.payer,b.id) end)
+    return rows
+end
 local function refreshMailPanel()
     local p=mailPanel
     if not p then return end
@@ -909,6 +1039,9 @@ local function refreshMailPanel()
     p.main:SetShown(not banker); p.cancel:SetShown(not banker and i~=nil)
     p.openSend:SetShown(not banker and i~=nil); p.openSend:SetEnabled(not blocked)
     p.next:SetShown(not not banker); p.collect:SetShown(not not banker)
+    p.recoveryInfo:SetShown(not not banker); p.recoveryNext:SetShown(not not banker); p.recoveryAccept:SetShown(not not banker)
+    p:SetHeight(banker and 490 or 390)
+    p.note:SetShown(not banker)
     p.recipient:SetShown(i~=nil); p.subject:SetShown(i~=nil)
     p.recLabel:SetShown(i~=nil); p.subLabel:SetShown(i~=nil)
     if banker then
@@ -922,10 +1055,21 @@ local function refreshMailPanel()
         p.next:SetEnabled(#rows>1 and not blocked)
         p.collect:SetEnabled(r~=nil and not blocked and not mailTake and not pending and not scheduled)
         p.cancel:Hide()
+        local recovery=recoveryRows(m)
+        recoveryPage=math.min(math.max(recoveryPage or 1,1),math.max(1,#recovery))
+        recoverySelected=recovery[recoveryPage]
+        local rr=recoverySelected
+        local rk=rr and receiptKey(rr.payer,rr.id)..":"..rr.amount
+        if recoveryConfirm~=rk then recoveryConfirm=nil end
+        p.recoveryInfo:SetText(rr and (GT_MAIL_RECOVERY_TITLE.." "..recoveryPage.." / "..#recovery.."\n"..rr.payer.." | "..moneyText(rr.amount).."\n"..rr.id.."\n"..GT_MAIL_RECOVERY_WARNING) or GT_MAIL_RECOVERY_EMPTY)
+        p.recoveryNext:SetEnabled(#recovery>1 and not blocked)
+        p.recoveryAccept:SetText(recoveryConfirm and GT_MAIL_RECOVERY_CONFIRM or GT_MAIL_RECOVERY_BUTTON)
+        p.recoveryAccept:SetEnabled(rr~=nil and not blocked and not mailTake and not pending and not scheduled)
     else
         selectedReceipt=nil
         if i then
             p.info:SetText(GT_MAIL_RESERVED..moneyText(i.amount).."\n"..GT_MAIL_SEND_UNVERIFIED)
+            p.recipient.gtCopy=i.bank; p.subject.gtCopy=i.id
             if p.recipient:GetText()~=i.bank then p.recipient:SetText(i.bank) end
             if p.subject:GetText()~=i.id then p.subject:SetText(i.id) end
             p.main:SetText(GT_MAIL_REQUEST_CONFIRM)
@@ -957,6 +1101,10 @@ local function buildMailPanel()
     local function copyField(y)
         local e=CreateFrame("EditBox",nil,p,"InputBoxTemplate")
         e:SetSize(266,20); e:SetPoint("TOPLEFT",19,y); e:SetAutoFocus(false)
+        e:SetMaxLetters(128)
+        e:SetScript("OnTextChanged",function(self,userInput)
+            if userInput and self.gtCopy and self:GetText()~=self.gtCopy then self:SetText(self.gtCopy); self:HighlightText() end
+        end)
         e:SetScript("OnEditFocusGained",function(self) self:HighlightText() end)
         e:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
         e:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
@@ -977,7 +1125,7 @@ local function buildMailPanel()
     p.main=button(-233,"",function()
         local m=mailDB(); if not m or restricted() or not visibleFrame(MailFrame) then return end
         if m.invoice then
-            A:MailPump(); panelStatus(GT_MAIL_CONFIRM_REQUESTED)
+            A:MailPump(); panelStatus(m.invoice and GT_MAIL_CONFIRM_REQUESTED or GT_MAIL_RECOVERY_PAYMENT_DONE)
         else
             A:OnMailCommand()
             if m.invoice then
@@ -1017,6 +1165,23 @@ local function buildMailPanel()
         panelStatus(GT_MAIL_WAIT_NEXT)
         refreshMailPanel()
     end)
+    p.recoveryInfo=label(-250)
+    p.recoveryNext=button(-402,GT_MAIL_NEXT,function()
+        local m=mailDB(); if not m or not isBanker(m) then return end
+        local n=#recoveryRows(m); if n>0 then recoveryPage=(recoveryPage or 1)%n+1 end
+        recoveryConfirm=nil; refreshMailPanel()
+    end)
+    p.recoveryAccept=button(-434,GT_MAIL_RECOVERY_BUTTON,function()
+        local m=mailDB(); local r=recoverySelected
+        if not m or not r or not isBanker(m) or restricted() or not A:IsMailInteractionActive() or mailTake or pending or scheduled then return end
+        local k=receiptKey(r.payer,r.id); local actual=m.requests[k]
+        if actual~=r or m.receipts[k] or fullIdentity(r.payer)~=r.payer or letterHasMoney({receipt=r})~=false then recoveryConfirm=nil; refreshMailPanel(); return end
+        local token=k..":"..r.amount
+        if recoveryConfirm~=token then recoveryConfirm=token; refreshMailPanel(); return end
+        recoveryConfirm=nil; D.mailRecovered=(D.mailRecovered or 0)+1
+        saveReceipt(m,{payer=r.payer,id=r.id,amount=r.amount},true)
+        refreshMailPanel()
+    end)
     -- No hooks on Blizzard's protected send or collection buttons.
     p:Hide(); mailPanel=p
 end
@@ -1024,6 +1189,8 @@ local function updateMailbox()
     if not visibleFrame(MailFrame) then
         if mailPanel then mailPanel:Hide() end
         selectedPage,selectedReceipt,cancelRef=nil,nil,nil
+        recoveryPage,recoverySelected,recoveryConfirm=nil,nil,nil
+        nativeSnapshot=nil
         return
     end
     if InCombatLockdown() then if mailPanel then mailPanel:Hide() end; return end
@@ -1036,12 +1203,16 @@ end
 local mailboxEvents=CreateFrame("Frame")
 for _,event in ipairs({"MAIL_SHOW","MAIL_CLOSED","MAIL_INBOX_UPDATE","MAIL_SEND_SUCCESS","MAIL_FAILED","PLAYER_REGEN_ENABLED"}) do mailboxEvents:RegisterEvent(event) end
 mailboxEvents:SetScript("OnEvent",function(_,event)
+    if event=="MAIL_INBOX_UPDATE" and mailTake and checkMailTake(mailTake) then finishMailTake(mailTake) end
     if event=="MAIL_SEND_SUCCESS" then D.mailSendEvents=(D.mailSendEvents or 0)+1
     elseif event=="MAIL_FAILED" then D.mailFailEvents=(D.mailFailEvents or 0)+1 end
     if event=="MAIL_CLOSED" then
         if mailPanel then mailPanel:Hide(); mailPanel.note:SetText("") end
         selectedPage,selectedReceipt,cancelRef=nil,nil,nil
+        recoveryPage,recoverySelected,recoveryConfirm=nil,nil,nil
+        nativeSnapshot=nil
     else
+        if event=="MAIL_SHOW" then A:MailPump() end
         C_Timer.After(0,updateMailbox)
     end
 end)
@@ -1052,6 +1223,7 @@ end)
 function A:MailDiagnostics()
     local m=mailDB()
     say("Mail draft="..tostring(D.mailDraft or "unknown").." | sendEvents(all mail)="..tostring(D.mailSendEvents or 0).." | failEvents(all mail)="..tostring(D.mailFailEvents or 0).." | inboxLoaded="..tostring(inboxCount()).." | banker="..tostring(not not (m and isBanker(m))))
+    say("Mail nativeHook="..tostring(D.mailNativeHook).." | native="..tostring(D.mailNative or 0).." | recovered="..tostring(D.mailRecovered or 0).." | requests="..tostring(m and (function() local n=0; for _ in pairs(m.requests) do n=n+1 end; return n end)() or 0))
     say("Mail enabled="..tostring(m and not not m.enabled or false).." | invoice="..tostring(m and m.invoice~=nil or false).." | collected="..tostring(D.mailCollected or 0).." | paid="..tostring(D.mailPaid or 0).." | rejected="..tostring(D.mailRejected or 0))
 end
 A.commands.mail="OnMailCommand"
@@ -1080,7 +1252,7 @@ end
 -- Diagnostics and opt-in guild chat. No account or character identifiers in output.
 function A:OnDiagnosticCommand()
     local ver,build=GetBuildInfo()
-    say("GuildGoldTax 17.4 | WoW "..tostring(ver).." ("..tostring(build)..")")
+    say("GuildGoldTax 17.5 | WoW "..tostring(ver).." ("..tostring(build)..")")
     say("Ready="..tostring(not not available()).." | bank="..D.lastBank.." | opens="..D.opens.." | calls="..D.calls.." | moneyEvents="..D.moneyEvents)
     say("Hooks: legacy="..tostring(D.legacyHook).." modern="..tostring(D.modernHook).." | lastDelta="..D.lastDelta.." | payment="..D.lastPayment)
     say("Confirmed="..D.confirmed.." | unconfirmed="..D.unconfirmed.." | sent="..D.sent.." | received="..D.received.." | applied="..D.applied.." | refused="..D.refused.." | sendResult="..D.lastSend)
@@ -1123,5 +1295,5 @@ loadedFrame:SetScript("OnEvent",function(frame,event)
         return
     end
     frame:UnregisterEvent("PLAYER_LOGIN")
-    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.4")))
+    say(string.format(GT_LOADED, (C_AddOns.GetAddOnMetadata("GildenSteuer", "Version") or "17.5")))
 end)

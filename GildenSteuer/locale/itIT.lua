@@ -162,3 +162,12 @@ GT_CHAT_SETTING_OFF = "DISATTIVO"
 GT_MAIL_OPEN_SEND_FORM = "Apri modulo di invio"
 GT_MAIL_SEND_UNVERIFIED = "Invio non verificato. Se non ancora inviato, usa il modulo normale. Non inviare due volte."
 GT_MAIL_EMPTY_INBOX = "Casella vuota. Nessuna posta nella casella caricata."
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "Posta fiscale già ritirata"
+GT_MAIL_RECOVERY_WARNING = "Conferma solo dopo aver verificato mittente, oggetto e importo e ricevuto l’oro."
+GT_MAIL_RECOVERY_EMPTY = "Nessuna richiesta in sospeso per posta già ritirata."
+GT_MAIL_RECOVERY_BUTTON = "Registra pagamento ricevuto"
+GT_MAIL_RECOVERY_CONFIRM = "Conferma ricezione effettiva"
+GT_MAIL_RECOVERY_DONE = "Posta fiscale ricevuta, confermata manualmente: "
+GT_MAIL_RECOVERY_PAYMENT_DONE = "Pagamento confermato. Puoi inviarne un altro."

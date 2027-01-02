@@ -162,3 +162,12 @@ GT_CHAT_SETTING_OFF = "꺼짐"
 GT_MAIL_OPEN_SEND_FORM = "우편 보내기 열기"
 GT_MAIL_SEND_UNVERIFIED = "발송 미확인. 아직 보내지 않았다면 일반 우편 양식을 이용하세요. 중복 발송 금지."
 GT_MAIL_EMPTY_INBOX = "우편함이 비어 있습니다. 불러온 우편이 없습니다."
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "이미 수령한 세금 우편"
+GT_MAIL_RECOVERY_WARNING = "보낸 사람, 제목, 금액을 확인하고 실제로 골드를 받은 경우에만 확인하세요."
+GT_MAIL_RECOVERY_EMPTY = "이미 수령한 우편에 대한 확인 요청이 없습니다."
+GT_MAIL_RECOVERY_BUTTON = "받은 납부 기록"
+GT_MAIL_RECOVERY_CONFIRM = "실제 수령 확인"
+GT_MAIL_RECOVERY_DONE = "수령한 세금 우편 수동 확인: "
+GT_MAIL_RECOVERY_PAYMENT_DONE = "납부가 확인되었습니다. 새 납부가 가능합니다."

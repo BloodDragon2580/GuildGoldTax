@@ -162,3 +162,12 @@ GT_CHAT_SETTING_OFF = "關閉"
 GT_MAIL_OPEN_SEND_FORM = "開啟郵件寄送介面"
 GT_MAIL_SEND_UNVERIFIED = "寄送未核實。若尚未寄出，請使用一般郵件表單。切勿重複寄送。"
 GT_MAIL_EMPTY_INBOX = "信箱為空。已載入的收件匣沒有郵件。"
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "已領取的稅款郵件"
+GT_MAIL_RECOVERY_WARNING = "僅在核對寄件者、主旨和金額並實際收到金幣後確認。"
+GT_MAIL_RECOVERY_EMPTY = "沒有待確認的已領取郵件請求。"
+GT_MAIL_RECOVERY_BUTTON = "補記已收到的付款"
+GT_MAIL_RECOVERY_CONFIRM = "確認實際收款"
+GT_MAIL_RECOVERY_DONE = "已收到的稅款郵件已手動確認："
+GT_MAIL_RECOVERY_PAYMENT_DONE = "付款已確認，可以再次付款。"

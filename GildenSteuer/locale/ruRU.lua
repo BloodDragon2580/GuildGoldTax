@@ -162,3 +162,12 @@ GT_CHAT_SETTING_OFF = "ВЫКЛ"
 GT_MAIL_OPEN_SEND_FORM = "Открыть форму отправки"
 GT_MAIL_SEND_UNVERIFIED = "Отправка не проверена. Если ещё не отправлено, используйте обычную форму. Не отправляйте дважды."
 GT_MAIL_EMPTY_INBOX = "Почтовый ящик пуст. В загруженном списке нет писем."
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "Уже полученные налоговые письма"
+GT_MAIL_RECOVERY_WARNING = "Подтверждайте только после проверки отправителя, темы и суммы и фактического получения золота."
+GT_MAIL_RECOVERY_EMPTY = "Нет запросов на подтверждение уже полученных писем."
+GT_MAIL_RECOVERY_BUTTON = "Записать полученный платёж"
+GT_MAIL_RECOVERY_CONFIRM = "Подтвердить получение"
+GT_MAIL_RECOVERY_DONE = "Налоговое письмо получено, подтверждено вручную: "
+GT_MAIL_RECOVERY_PAYMENT_DONE = "Платёж подтверждён. Можно отправить новый платёж."

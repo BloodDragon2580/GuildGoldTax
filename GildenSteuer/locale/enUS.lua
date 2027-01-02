@@ -162,3 +162,12 @@ GT_CHAT_SETTING_OFF = "OFF"
 GT_MAIL_OPEN_SEND_FORM = "Open send form"
 GT_MAIL_SEND_UNVERIFIED = "Send not verified. If not yet sent, use the normal mail form. Never send twice."
 GT_MAIL_EMPTY_INBOX = "Mailbox empty. No mail has arrived in the loaded inbox."
+
+-- Mail receipt reconciliation
+GT_MAIL_RECOVERY_TITLE = "Previously collected tax mail"
+GT_MAIL_RECOVERY_WARNING = "Confirm only after verifying the sender, subject and amount and actually receiving the gold."
+GT_MAIL_RECOVERY_EMPTY = "No pending confirmation requests for previously collected mail."
+GT_MAIL_RECOVERY_BUTTON = "Record received payment"
+GT_MAIL_RECOVERY_CONFIRM = "Confirm actual receipt"
+GT_MAIL_RECOVERY_DONE = "Received tax mail manually confirmed: "
+GT_MAIL_RECOVERY_PAYMENT_DONE = "Payment confirmed. A new mail payment is possible."
